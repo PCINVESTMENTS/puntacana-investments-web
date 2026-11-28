@@ -83,8 +83,21 @@ export default function SellWithUsForm({
   const [areaSqm, setAreaSqm] = useState("");
   const [lotSizeSqm, setLotSizeSqm] = useState("");
   const [shortDescription, setShortDescription] = useState("");
-  const [photos, setPhotos] = useState<{ file: File; previewUrl: string }[]>([]);
+  const [photos, setPhotos] = useState<{ file: File; previewUrl: string; category: string }[]>([]);
   const [honeypot, setHoneypot] = useState("");
+
+  const isLand = propertyType === "land";
+  const photoCategoryOptions = isLand
+    ? isEn
+      ? ["Aerial / Drone View", "Front / Access / Beachfront", "Surroundings / Boundaries", "Other View / Map"]
+      : isFr
+      ? ["Vue Aérienne / Drone", "Façade / Accès / Plage", "Environnement / Limites", "Autre Vue / Plan"]
+      : ["Vista Aérea / Dron", "Frente / Acceso / Playa", "Entorno y Linderos", "Otra Vista / Plano"]
+    : isEn
+    ? ["Exterior / Facade", "Interior (Living / Main Area)", "Interior (Bedrooms / Kitchen / Baths)", "Exterior / Pool / Amenities", "Aerial / View", "Other View"]
+    : isFr
+    ? ["Extérieur / Façade", "Intérieur (Salon / Principal)", "Intérieur (Chambres / Cuisine)", "Extérieur / Piscine / Commodités", "Vue Aérienne", "Autre Vue"]
+    : ["Exterior / Fachada", "Interior (Sala / Área Principal)", "Interior (Hab. / Cocina / Baños)", "Exterior / Piscina / Amenidades", "Vista Aérea / Entorno", "Otra Vista"];
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -104,23 +117,29 @@ export default function SellWithUsForm({
     const selected = Array.from(e.target.files || []);
     if (selected.length === 0) return;
     setErrorMsg("");
-    const remaining = 4 - photos.length;
+    const remaining = 8 - photos.length;
     if (remaining <= 0) {
       setErrorMsg(
         isEn
-          ? "Maximum 4 photos allowed in this initial evaluation."
+          ? "Maximum 8 photos allowed in this initial evaluation (you can add up to 16 more in Step 2)."
           : isFr
-          ? "Maximum 4 photos autorisées pour cette évaluation initiale."
-          : "Máximo 4 fotos permitidas en esta evaluación inicial."
+          ? "Maximum 8 photos autorisées à cette étape (vous pourrez en ajouter 16 autres à l'étape 2)."
+          : "Máximo 8 fotos en esta evaluación inicial (en el Paso 2 podrás agregar hasta 16 adicionales)."
       );
       return;
     }
-    const toAdd = selected.slice(0, remaining).map((file) => ({
+    const baseIdx = photos.length;
+    const toAdd = selected.slice(0, remaining).map((file, i) => ({
       file,
       previewUrl: URL.createObjectURL(file),
+      category: photoCategoryOptions[(baseIdx + i) % photoCategoryOptions.length],
     }));
     setPhotos((prev) => [...prev, ...toAdd]);
     e.target.value = "";
+  };
+
+  const updatePhotoCategory = (idx: number, category: string) => {
+    setPhotos((prev) => prev.map((p, i) => (i === idx ? { ...p, category } : p)));
   };
 
   const removePhoto = (idx: number) => {
@@ -167,6 +186,7 @@ export default function SellWithUsForm({
       fd.append("short_description", shortDescription.trim());
       fd.append("website_url_confirm", honeypot);
       photos.forEach((p) => fd.append("photos", p.file));
+      fd.append("photo_categories", JSON.stringify(photos.map((p) => p.category)));
 
       const res = await fetch("/api/property-intake/stage1", {
         method: "POST",
@@ -532,14 +552,53 @@ export default function SellWithUsForm({
         </div>
       </div>
 
-      {/* 3. Hasta 4 fotos */}
+      {/* 3. Fotos (4 o más: exterior/interior o vista aérea/otras si es terreno) */}
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
           <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#E5D08F] flex items-center gap-2">
             <FaCamera className="w-3.5 h-3.5" />
-            3. {isEn ? "Property Photos (Up to 4)" : isFr ? "Photos du Bien (Jusqu'à 4)" : "Fotos de la Propiedad (Hasta 4 fotos)"}
+            3.{" "}
+            {isLand
+              ? isEn
+                ? "Land Photos (4+ Recommended: Aerial & Surroundings)"
+                : isFr
+                ? "Photos du Terrain (4+ : Vue Aérienne & Autres)"
+                : "Fotos del Terreno (4 o más: Vista Aérea y Otras)"
+              : isEn
+              ? "Property Photos (4+ Recommended: Exterior & Interior)"
+              : isFr
+              ? "Photos du Bien (4+ : Extérieur & Intérieur)"
+              : "Fotos de la Propiedad (4 o más: Exterior e Interior)"}
           </h3>
-          <span className="text-xs text-gray-400 font-mono">{photos.length} / 4</span>
+          <span className="text-xs text-gray-400 font-mono">{photos.length} / 8</span>
+        </div>
+
+        {/* Dynamic photo guidance box */}
+        <div
+          data-stage1-photo-guidance={isLand ? "land" : "property"}
+          className="p-4 bg-[#12100a] border border-[#E5D08F]/35 space-y-2.5 text-xs"
+        >
+          <p className="text-[#E5D08F] font-semibold">
+            {isLand
+              ? isEn
+                ? "Recommended shots for Land / Lots (4 or more photos):"
+                : isFr
+                ? "Vues recommandées pour Terrains / Parcelles (4 photos ou plus) :"
+                : "Fotos requeridas / recomendadas para Terrenos o Solares (4 imágenes o más):"
+              : isEn
+              ? "Recommended shots for Built Properties (4 or more photos — Exterior & Interior):"
+              : isFr
+              ? "Vues recommandées (4 photos ou plus — Extérieur et Intérieur) :"
+              : "Fotos requeridas / recomendadas (4 imágenes o más — Exterior e Interior de la propiedad):"}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] text-gray-200">
+            {photoCategoryOptions.slice(0, 4).map((slot, idx) => (
+              <div key={slot} className="px-2.5 py-1.5 bg-black/70 border border-white/10 flex items-center gap-1.5">
+                <span className="text-[#E5D08F] font-mono font-bold">#{idx + 1}</span>
+                <span className="truncate">{slot}</span>
+              </div>
+            ))}
+          </div>
         </div>
 
         <label className="block border border-dashed border-[#E5D08F]/40 hover:border-[#E5D08F] bg-black/60 p-6 text-center cursor-pointer transition-colors">
@@ -547,47 +606,67 @@ export default function SellWithUsForm({
             type="file"
             accept="image/*"
             multiple
-            disabled={photos.length >= 4}
+            disabled={photos.length >= 8}
             onChange={handlePhotoSelect}
             data-stage1-photos-input="true"
             className="hidden"
           />
           <FaCamera className="w-6 h-6 text-[#E5D08F] mx-auto mb-2" />
           <p className="text-sm text-white font-medium">
-            {photos.length >= 4
+            {photos.length >= 8
               ? isEn
-                ? "Maximum of 4 photos reached"
-                : "Límite de 4 fotos alcanzado"
+                ? "Maximum of 8 photos reached for Step 1"
+                : "Límite de 8 fotos alcanzado en el Paso 1"
+              : isLand
+              ? isEn
+                ? "Click to upload 4 or more photos: Aerial / Drone view, Frontage, Boundaries & Other views"
+                : isFr
+                ? "Cliquez pour ajouter 4+ photos : Vue aérienne, Accès, Limites & Autres"
+                : "Haz clic para subir 4 o más fotos: Vista aérea / dron, frente, linderos y otras vistas"
               : isEn
-              ? "Click to upload up to 4 photos (JPG, PNG, WEBP, HEIC)"
+              ? "Click to upload 4 or more photos of the Exterior and Interior of the property"
               : isFr
-              ? "Cliquez pour ajouter jusqu'à 4 photos (JPG, PNG, WEBP, HEIC)"
-              : "Haz clic aquí para subir hasta 4 fotos (JPG, PNG, WEBP, HEIC)"}
+              ? "Cliquez pour ajouter 4+ photos de l'Extérieur et de l'Intérieur du bien"
+              : "Haz clic para subir 4 o más fotos del Exterior y del Interior de la propiedad"}
           </p>
           <p className="text-xs text-gray-400 mt-1">
             {isEn
-              ? "Automatically optimized to WebP. You do not need to upload legal documents in this first step."
-              : "Se optimizan automáticamente a WebP. No necesitas subir documentos legales en este primer paso."}
+              ? "JPG, PNG, WEBP, HEIC (up to 8 now + up to 16 more in Step 2). Automatically optimized to WebP."
+              : "JPG, PNG, WEBP, HEIC (hasta 8 en este paso + hasta 16 adicionales en el Paso 2). Se optimizan a WebP."}
           </p>
         </label>
 
         {photos.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {photos.map((p, idx) => (
-              <div key={idx} className="relative group border border-white/15 bg-black aspect-[4/3] overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.previewUrl} alt={`Foto ${idx + 1}`} className="w-full h-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => removePhoto(idx)}
-                  className="absolute top-1.5 right-1.5 p-1.5 bg-black/80 hover:bg-red-600 text-white rounded text-xs"
-                  title="Quitar foto"
+              <div key={idx} className="border border-white/15 bg-black flex flex-col overflow-hidden">
+                <div className="relative group aspect-[4/3] overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.previewUrl} alt={`Foto ${idx + 1}`} className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(idx)}
+                    className="absolute top-1.5 right-1.5 p-1.5 bg-black/80 hover:bg-red-600 text-white rounded text-xs"
+                    title="Quitar foto"
+                  >
+                    <FaTrash className="w-3 h-3" />
+                  </button>
+                  <span className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-black/75 text-[10px] text-[#E5D08F] font-mono">
+                    #{idx + 1}
+                  </span>
+                </div>
+                <select
+                  value={p.category}
+                  onChange={(e) => updatePhotoCategory(idx, e.target.value)}
+                  aria-label={`Categoría foto ${idx + 1}`}
+                  className="w-full px-2 py-1.5 bg-[#121212] border-t border-white/10 text-[11px] text-[#E5D08F] outline-none"
                 >
-                  <FaTrash className="w-3 h-3" />
-                </button>
-                <span className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-black/75 text-[10px] text-[#E5D08F] font-mono">
-                  #{idx + 1}
-                </span>
+                  {photoCategoryOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
               </div>
             ))}
           </div>

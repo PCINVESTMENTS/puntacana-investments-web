@@ -23,10 +23,10 @@ export default function SellWithUsSection({ lang }: SellWithUsSectionProps) {
       ? "Vous Souhaitez Vendre ou Louer Votre Propriété à Punta Cana ?"
       : "¿Deseas Vender o Rentar tu Propiedad en Punta Cana?",
     subtitle: isEn
-      ? "Present your villa, condo, land, or project to our global network of qualified investors. Submit your property with up to 4 photos in 2 minutes for a confidential evaluation."
+      ? "Present your villa, condo, hotel, land, or project to our global network of qualified investors. Submit 4 or more photos (exterior & interior, or aerial & site views for land) for a confidential evaluation."
       : isFr
-      ? "Présentez votre villa, appartement, terrain ou projet à notre réseau international d'investisseurs qualifiés. Soumettez votre bien avec jusqu'à 4 photos en 2 minutes."
-      : "Presenta tu villa, apartamento, terreno o proyecto ante nuestra cartera internacional de compradores e inversionistas. Envíanos tu propiedad con hasta 4 fotos en menos de 2 minutos para evaluación confidencial.",
+      ? "Présentez votre villa, appartement, hôtel, terrain ou projet à notre réseau international d'investisseurs qualifiés. Soumettez 4 photos ou plus (extérieur et intérieur, ou vue aérienne pour les terrains)."
+      : "Presenta tu villa, apartamento, hotel, terreno o proyecto ante nuestra cartera internacional de compradores e inversionistas. Envíanos 4 o más fotos (exterior e interior, o vista aérea y entorno si es terreno) para evaluación confidencial.",
     cta: isEn
       ? "List Your Property"
       : isFr

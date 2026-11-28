@@ -104,7 +104,7 @@ export default function PropertyOnboardingForm({
   const [description, setDescription] = useState(intake.short_description || "");
   const [videoUrl, setVideoUrl] = useState("");
   const [virtualTourUrl, setVirtualTourUrl] = useState("");
-  const [extraPhotos, setExtraPhotos] = useState<{ file: File; previewUrl: string }[]>([]);
+  const [extraPhotos, setExtraPhotos] = useState<{ file: File; previewUrl: string; category: string }[]>([]);
 
   // Step 3 — Owner KYC (Ley 155-17)
   const [kycPersonType, setKycPersonType] = useState<"fisica" | "juridica">("fisica");
@@ -176,15 +176,30 @@ export default function PropertyOnboardingForm({
     );
   };
 
+  const extraPhotoCategories = isLand
+    ? ["Vista Aérea / Dron", "Frente / Acceso / Playa", "Entorno y Linderos", "Topografía / Plano", "Otra Vista"]
+    : isHospitality
+    ? ["Exterior / Fachada Resort", "Interior (Lobby / Recepción)", "Interior (Habitaciones / Suites)", "Restaurantes / Bares", "Piscinas / Playa / Spa", "Vista Aérea / Dron", "Otra Vista"]
+    : ["Exterior / Fachada", "Interior (Sala / Comedor)", "Interior (Habitaciones / Baños)", "Interior (Cocina)", "Exterior (Piscina / Terraza / Amenidades)", "Vista Aérea / Entorno", "Otra Vista"];
+
   const handleExtraPhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    const rem = 12 - extraPhotos.length;
+    const rem = 16 - extraPhotos.length;
     if (rem <= 0) return;
+    const baseIdx = extraPhotos.length;
     setExtraPhotos((prev) => [
       ...prev,
-      ...files.slice(0, rem).map((file) => ({ file, previewUrl: URL.createObjectURL(file) })),
+      ...files.slice(0, rem).map((file, i) => ({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        category: extraPhotoCategories[(baseIdx + i) % extraPhotoCategories.length],
+      })),
     ]);
     e.target.value = "";
+  };
+
+  const updateExtraPhotoCategory = (idx: number, category: string) => {
+    setExtraPhotos((prev) => prev.map((p, i) => (i === idx ? { ...p, category } : p)));
   };
 
   const removeExtraPhoto = (idx: number) => {
@@ -308,6 +323,7 @@ export default function PropertyOnboardingForm({
       fd.append("kyc_data", JSON.stringify(kycPayload));
       fd.append("authorization_data", JSON.stringify(authPayload));
       extraPhotos.forEach((p) => fd.append("extra_photos", p.file));
+      fd.append("extra_photo_categories", JSON.stringify(extraPhotos.map((p) => p.category)));
       if (docTitulo) fd.append("doc_titulo_propiedad", docTitulo);
       if (docIdentidad) fd.append("doc_identidad_propietario", docIdentidad);
       if (docActaAsamblea) fd.append("doc_acta_asamblea", docActaAsamblea);
@@ -1109,23 +1125,53 @@ export default function PropertyOnboardingForm({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs uppercase text-[#E5D08F] font-bold">
-                  Fotos Adicionales (ya tenemos {(intake.stage1_photos || []).length} de la Fase 1)
+                  Fotos Adicionales ·{" "}
+                  {isLand
+                    ? "Vista Aérea / Dron, Frente, Linderos y Otras"
+                    : "Exterior e Interior de la Propiedad"}{" "}
+                  (ya tenemos {(intake.stage1_photos || []).length} de la Fase 1)
                 </span>
-                <span className="text-xs text-gray-400 font-mono">{extraPhotos.length} / 12 extra</span>
+                <span className="text-xs text-gray-400 font-mono">{extraPhotos.length} / 16 extra</span>
+              </div>
+              <div
+                data-stage2-photo-guidance={isLand ? "land" : "property"}
+                className="p-3 bg-[#12100a] border border-[#E5D08F]/30 text-[11px] text-gray-200"
+              >
+                {isLand
+                  ? "Para terrenos y solares incluye fotografías de vista aérea (dron), frente de calle o playa, accesos, linderos, topografía y entorno."
+                  : isHospitality
+                  ? "Para hoteles y resorts incluye fotos del exterior (fachada, playa, piscinas, aérea), interiores (lobby, habitaciones/suites, restaurantes, spa) y áreas comunes."
+                  : "Asegúrate de completar al menos 4 fotos o más combinando el exterior (fachada, terraza, piscina, entorno) y el interior (sala, cocina, habitaciones y baños) de la propiedad."}
               </div>
               <label className="block border border-dashed border-white/25 hover:border-[#E5D08F] bg-black/50 p-4 text-center cursor-pointer text-xs text-gray-300">
                 <input type="file" accept="image/*" multiple onChange={handleExtraPhotos} className="hidden" />
-                <FaCamera className="inline mr-2 text-[#E5D08F]" /> Agregar más fotos profesionales (JPG, PNG, WEBP, HEIC)
+                <FaCamera className="inline mr-2 text-[#E5D08F]" />{" "}
+                {isLand
+                  ? "Agregar más fotos aéreas, de frente, linderos u otras vistas (hasta 16 extra)"
+                  : "Agregar más fotos de exterior e interior (hasta 16 extra · JPG, PNG, WEBP, HEIC)"}
               </label>
               {extraPhotos.length > 0 && (
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {extraPhotos.map((p, idx) => (
-                    <div key={idx} className="relative aspect-square border border-white/15 overflow-hidden">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.previewUrl} alt={`Extra ${idx + 1}`} className="w-full h-full object-cover" />
-                      <button type="button" onClick={() => removeExtraPhoto(idx)} className="absolute top-1 right-1 bg-black/80 text-white p-1 rounded">
-                        <FaTrash className="w-2.5 h-2.5" />
-                      </button>
+                    <div key={idx} className="border border-white/15 bg-black flex flex-col overflow-hidden">
+                      <div className="relative aspect-[4/3] overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.previewUrl} alt={`Extra ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button type="button" onClick={() => removeExtraPhoto(idx)} className="absolute top-1 right-1 bg-black/80 text-white p-1 rounded">
+                          <FaTrash className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                      <select
+                        value={p.category}
+                        onChange={(e) => updateExtraPhotoCategory(idx, e.target.value)}
+                        className="w-full px-2 py-1 bg-[#121212] border-t border-white/10 text-[10px] text-[#E5D08F] outline-none"
+                      >
+                        {extraPhotoCategories.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   ))}
                 </div>

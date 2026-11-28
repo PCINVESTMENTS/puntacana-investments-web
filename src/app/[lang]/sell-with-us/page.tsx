@@ -80,10 +80,10 @@ export default async function SellWithUsPage({
             </h1>
             <p className="text-gray-300 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
               {isEn
-                ? "Share basic details and up to 4 photos of your property across Punta Cana, Cap Cana, Miches, or any destination in the Dominican Republic. If selected, we will send you a private link for full specifications, KYC, and authorization."
+                ? "Share basic details and 4 or more photos (exterior & interior, or aerial & site views if it is land) across Punta Cana, Cap Cana, Miches, or any destination in the Dominican Republic. If selected, we will send you a private link for full specifications, KYC, and authorization."
                 : isFr
-                ? "Partagez les informations clés et jusqu'à 4 photos de votre bien à Punta Cana, Cap Cana, Miches ou ailleurs en République Dominicaine."
-                : "Envíanos los datos básicos y hasta 4 fotos de tu propiedad en Punta Cana, Cap Cana, Bávaro, Miches o cualquier otro destino del país. Si califica para nuestro catálogo de ventas o rentas, te enviaremos tu enlace privado para completar la ficha completa, KYC y autorización."}
+                ? "Partagez les informations clés et 4 photos ou plus (extérieur et intérieur, ou vue aérienne pour les terrains) à Punta Cana, Cap Cana, Miches ou ailleurs en République Dominicaine."
+                : "Envíanos los datos básicos y 4 o más fotos (exterior e interior de la propiedad, o vista aérea y otras si es terreno) en Punta Cana, Cap Cana, Bávaro, Miches o cualquier otro destino del país. Si califica, te enviaremos tu enlace privado para completar la ficha completa, KYC y autorización."}
             </p>
           </div>
 
