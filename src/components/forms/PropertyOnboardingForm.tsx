@@ -14,6 +14,7 @@ import {
   FaUserShield,
 } from "react-icons/fa";
 import SignaturePad from "./SignaturePad";
+import { compressImageFile } from "@/lib/clientImageCompress";
 
 interface PropertyOnboardingFormProps {
   token: string;
@@ -205,20 +206,47 @@ export default function PropertyOnboardingForm({
     ? ["Extérieur / Façade", "Intérieur (Salon / Séjour)", "Intérieur (Chambres / SDB)", "Intérieur (Cuisine)", "Extérieur (Piscine / Terrasse)", "Vue Aérienne", "Autre Vue"]
     : ["Exterior / Fachada", "Interior (Sala / Comedor)", "Interior (Habitaciones / Baños)", "Interior (Cocina)", "Exterior (Piscina / Terraza / Amenidades)", "Vista Aérea / Entorno", "Otra Vista"];
 
-  const handleExtraPhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleExtraPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
+    e.target.value = "";
     const rem = 16 - extraPhotos.length;
-    if (rem <= 0) return;
+    if (rem <= 0 || files.length === 0) return;
     const baseIdx = extraPhotos.length;
+    const optimized = await Promise.all(
+      files.slice(0, rem).map((file) =>
+        compressImageFile(file, {
+          maxDimension: 1500,
+          quality: 0.76,
+          maxTargetBytes: 220 * 1024,
+        })
+      )
+    );
     setExtraPhotos((prev) => [
       ...prev,
-      ...files.slice(0, rem).map((file, i) => ({
+      ...optimized.map((file, i) => ({
         file,
         previewUrl: URL.createObjectURL(file),
         category: extraPhotoCategories[(baseIdx + i) % extraPhotoCategories.length],
       })),
     ]);
-    e.target.value = "";
+  };
+
+  const handleStage2DocFile = async (
+    file: File | null,
+    setter: React.Dispatch<React.SetStateAction<File | null>>
+  ) => {
+    if (!file) {
+      setter(null);
+      return;
+    }
+    const optimized = file.type.toLowerCase().startsWith("image/")
+      ? await compressImageFile(file, {
+          maxDimension: 1600,
+          quality: 0.84,
+          maxTargetBytes: 450 * 1024,
+        })
+      : file;
+    setter(optimized);
   };
 
   const updateExtraPhotoCategory = (idx: number, category: string) => {
@@ -372,6 +400,15 @@ export default function PropertyOnboardingForm({
         method: "POST",
         body: fd,
       });
+      if (res.status === 413) {
+        throw new Error(
+          t(
+            "El peso total de los archivos adjuntos excede el límite permitido. Por favor adjunta PDFs más ligeros o menos fotos extra.",
+            "Combined attachment size exceeds the server limit. Please attach lighter PDFs or fewer extra photos.",
+            "La taille totale des pièces jointes dépasse la limite autorisée. Veuillez joindre des PDF plus légers ou moins de photos."
+          )
+        );
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.error || `Error HTTP ${res.status}`);
@@ -1290,7 +1327,7 @@ export default function PropertyOnboardingForm({
                 <label className="block text-xs font-semibold text-white">
                   {t("1. Certificado de Título o Contrato de Compra (PDF / Imagen)", "1. Title Deed or Purchase Agreement (PDF / Image)", "1. Titre de Propriété ou Contrat d'Achat (PDF / Image)")}
                 </label>
-                <input type="file" accept=".pdf,image/*" data-stage2-doc-titulo="true" onChange={(e) => setDocTitulo(e.target.files?.[0] || null)} className="text-xs text-gray-300 w-full" />
+                <input type="file" accept=".pdf,image/*" data-stage2-doc-titulo="true" onChange={(e) => handleStage2DocFile(e.target.files?.[0] || null, setDocTitulo)} className="text-xs text-gray-300 w-full" />
                 {docTitulo && <p className="text-[11px] text-emerald-300">✓ {docTitulo.name}</p>}
               </div>
 
@@ -1298,7 +1335,7 @@ export default function PropertyOnboardingForm({
                 <label className="block text-xs font-semibold text-white">
                   {t("2. Cédula o Pasaporte del Propietario (PDF / Imagen)", "2. Owner National ID or Passport (PDF / Image)", "2. Carte d'Identité ou Passeport (PDF / Image)")}
                 </label>
-                <input type="file" accept=".pdf,image/*" data-stage2-doc-id="true" onChange={(e) => setDocIdentidad(e.target.files?.[0] || null)} className="text-xs text-gray-300 w-full" />
+                <input type="file" accept=".pdf,image/*" data-stage2-doc-id="true" onChange={(e) => handleStage2DocFile(e.target.files?.[0] || null, setDocIdentidad)} className="text-xs text-gray-300 w-full" />
                 {docIdentidad && <p className="text-[11px] text-emerald-300">✓ {docIdentidad.name}</p>}
               </div>
 
@@ -1314,7 +1351,7 @@ export default function PropertyOnboardingForm({
                     "Résolution d'assemblée autorisant la vente et désignant le signataire habilité."
                   )}
                 </p>
-                <input type="file" accept=".pdf,image/*" data-stage2-doc-asamblea="true" onChange={(e) => setDocActaAsamblea(e.target.files?.[0] || null)} className="text-xs text-gray-300 w-full" />
+                <input type="file" accept=".pdf,image/*" data-stage2-doc-asamblea="true" onChange={(e) => handleStage2DocFile(e.target.files?.[0] || null, setDocActaAsamblea)} className="text-xs text-gray-300 w-full" />
                 {docActaAsamblea && <p className="text-[11px] text-emerald-300">✓ {docActaAsamblea.name}</p>}
               </div>
 
@@ -1322,7 +1359,7 @@ export default function PropertyOnboardingForm({
                 <label className="block text-xs font-semibold text-white">
                   {t("4. Registro Mercantil y RNC", "4. Mercantile Registry & Tax ID (RNC)", "4. Registre du Commerce & RNC")}
                 </label>
-                <input type="file" accept=".pdf,image/*" data-stage2-doc-mercantil="true" onChange={(e) => setDocRegistroMercantil(e.target.files?.[0] || null)} className="text-xs text-gray-300 w-full" />
+                <input type="file" accept=".pdf,image/*" data-stage2-doc-mercantil="true" onChange={(e) => handleStage2DocFile(e.target.files?.[0] || null, setDocRegistroMercantil)} className="text-xs text-gray-300 w-full" />
                 {docRegistroMercantil && <p className="text-[11px] text-emerald-300">✓ {docRegistroMercantil.name}</p>}
               </div>
 
@@ -1330,7 +1367,7 @@ export default function PropertyOnboardingForm({
                 <label className="block text-xs font-semibold text-white">
                   {t("5. Certificación Estado Jurídico / Recibo IPI (Opcional)", "5. Legal Status Certificate / Property Tax IPI (Optional)", "5. Certificat Statut Juridique / Impôt IPI (Optionnel)")}
                 </label>
-                <input type="file" accept=".pdf,image/*" onChange={(e) => setDocEstadoJuridico(e.target.files?.[0] || null)} className="text-xs text-gray-300 w-full" />
+                <input type="file" accept=".pdf,image/*" onChange={(e) => handleStage2DocFile(e.target.files?.[0] || null, setDocEstadoJuridico)} className="text-xs text-gray-300 w-full" />
                 {docEstadoJuridico && <p className="text-[11px] text-emerald-300">✓ {docEstadoJuridico.name}</p>}
               </div>
 
@@ -1338,7 +1375,7 @@ export default function PropertyOnboardingForm({
                 <label className="block text-xs font-semibold text-[#E5D08F]">
                   {t("6. Carta de Autorización Firmada (Opcional si firmas abajo)", "6. Signed Authorization Letter (Optional if signing below)", "6. Lettre d'Autorisation Signée (Optionnel si signature ci-dessous)")}
                 </label>
-                <input type="file" accept=".pdf,image/*,.doc,.docx" onChange={(e) => setDocAutorizacionFirmada(e.target.files?.[0] || null)} className="text-xs text-gray-300 w-full" />
+                <input type="file" accept=".pdf,image/*,.doc,.docx" onChange={(e) => handleStage2DocFile(e.target.files?.[0] || null, setDocAutorizacionFirmada)} className="text-xs text-gray-300 w-full" />
                 {docAutorizacionFirmada && <p className="text-[11px] text-emerald-300">✓ {docAutorizacionFirmada.name}</p>}
               </div>
             </div>

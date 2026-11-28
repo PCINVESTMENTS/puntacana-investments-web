@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { FaCamera, FaCheckCircle, FaSpinner, FaTrash, FaShieldAlt, FaBuilding } from "react-icons/fa";
+import { compressImageFile, formatBytesCompact } from "@/lib/clientImageCompress";
 
 interface LocationOption {
   slug: string;
@@ -100,6 +101,7 @@ export default function SellWithUsForm({
     : ["Exterior / Fachada", "Interior (Sala / Área Principal)", "Interior (Hab. / Cocina / Baños)", "Exterior / Piscina / Amenidades", "Vista Aérea / Entorno", "Otra Vista"];
 
   const [submitting, setSubmitting] = useState(false);
+  const [optimizingPhotos, setOptimizingPhotos] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [result, setResult] = useState<any>(null);
 
@@ -113,8 +115,9 @@ export default function SellWithUsForm({
       .catch(() => {});
   }, []);
 
-  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files || []);
+    e.target.value = "";
     if (selected.length === 0) return;
     setErrorMsg("");
     const remaining = 8 - photos.length;
@@ -129,13 +132,27 @@ export default function SellWithUsForm({
       return;
     }
     const baseIdx = photos.length;
-    const toAdd = selected.slice(0, remaining).map((file, i) => ({
-      file,
-      previewUrl: URL.createObjectURL(file),
-      category: photoCategoryOptions[(baseIdx + i) % photoCategoryOptions.length],
-    }));
-    setPhotos((prev) => [...prev, ...toAdd]);
-    e.target.value = "";
+    const slice = selected.slice(0, remaining);
+    setOptimizingPhotos(true);
+    try {
+      const optimizedFiles = await Promise.all(
+        slice.map((file) =>
+          compressImageFile(file, {
+            maxDimension: 1600,
+            quality: 0.78,
+            maxTargetBytes: 340 * 1024,
+          })
+        )
+      );
+      const toAdd = optimizedFiles.map((file, i) => ({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        category: photoCategoryOptions[(baseIdx + i) % photoCategoryOptions.length],
+      }));
+      setPhotos((prev) => [...prev, ...toAdd]);
+    } finally {
+      setOptimizingPhotos(false);
+    }
   };
 
   const updatePhotoCategory = (idx: number, category: string) => {
@@ -192,6 +209,15 @@ export default function SellWithUsForm({
         method: "POST",
         body: fd,
       });
+      if (res.status === 413) {
+        throw new Error(
+          isEn
+            ? "The combined file size is too large. Please try fewer photos or wait a moment while photos finish optimizing."
+            : isFr
+            ? "La taille totale des fichiers est trop élevée. Veuillez réessayer avec moins de photos."
+            : "El peso total de las fotos excede el límite permitido. Intenta con fotos más ligeras o menos fotos en este primer paso."
+        );
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.error || `Error HTTP ${res.status}`);
@@ -613,7 +639,13 @@ export default function SellWithUsForm({
           />
           <FaCamera className="w-6 h-6 text-[#E5D08F] mx-auto mb-2" />
           <p className="text-sm text-white font-medium">
-            {photos.length >= 8
+            {optimizingPhotos
+              ? isEn
+                ? "Optimizing photos for fast upload..."
+                : isFr
+                ? "Optimisation des photos pour un envoi rapide..."
+                : "Optimizando fotos para envío rápido..."
+              : photos.length >= 8
               ? isEn
                 ? "Maximum of 8 photos reached for Step 1"
                 : "Límite de 8 fotos alcanzado en el Paso 1"
@@ -630,9 +662,19 @@ export default function SellWithUsForm({
               : "Haz clic para subir 4 o más fotos del Exterior y del Interior de la propiedad"}
           </p>
           <p className="text-xs text-gray-400 mt-1">
-            {isEn
-              ? "JPG, PNG, WEBP, HEIC (up to 8 now + up to 16 more in Step 2). Automatically optimized to WebP."
-              : "JPG, PNG, WEBP, HEIC (hasta 8 en este paso + hasta 16 adicionales en el Paso 2). Se optimizan a WebP."}
+            {photos.length > 0
+              ? `${photos.length} ${isEn ? "photos ready" : isFr ? "photos prêtes" : "fotos listas"} (${formatBytesCompact(
+                  photos.reduce((acc, p) => acc + (p.file?.size || 0), 0)
+                )}) · ${
+                  isEn
+                    ? "Auto-optimized HD for instant upload"
+                    : isFr
+                    ? "Optimisées HD pour un envoi instantané"
+                    : "Optimizadas en HD para envío instantáneo"
+                }`
+              : isEn
+              ? "JPG, PNG, WEBP, HEIC (up to 8 now + up to 16 more in Step 2). Auto-optimized HD for fast upload."
+              : "JPG, PNG, WEBP, HEIC (hasta 8 en este paso + hasta 16 adicionales en el Paso 2). Se optimizan en HD automáticamente."}
           </p>
         </label>
 
@@ -684,7 +726,7 @@ export default function SellWithUsForm({
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || optimizingPhotos}
         data-stage1-submit-btn="true"
         className="w-full py-4 bg-[#E5D08F] hover:bg-[#d8be73] disabled:opacity-50 text-black font-bold text-xs sm:text-sm uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
       >

@@ -305,48 +305,62 @@ export async function dispatchCloudStagingStage2Emails(params: {
   let clientResendId = "";
   let lastError = "";
 
+  const sendTasks: Promise<void>[] = [];
+
   if (safeTeam.length > 0) {
-    try {
-      const adminRes = await resend.emails.send({
-        from: params.adminEmail.from,
-        to: safeTeam,
-        subject: `${subjPrefix}${params.adminEmail.subject}`,
-        html: params.adminEmail.html,
-        ...(params.adminEmail.text ? { text: params.adminEmail.text } : {}),
-      });
-      if (!adminRes.error && adminRes.data?.id) {
-        adminAccepted = true;
-        adminResendId = String(adminRes.data.id);
-      } else if (adminRes.error) {
-        lastError = String(adminRes.error.message || adminRes.error);
-        console.error(`[Resend Admin Error:${params.flow}]`, adminRes.error);
-      }
-    } catch (err: any) {
-      lastError = err?.message || String(err);
-      console.error(`[Resend Admin Exception:${params.flow}]`, err);
-    }
+    sendTasks.push(
+      (async () => {
+        try {
+          const adminRes = await resend.emails.send({
+            from: params.adminEmail.from,
+            to: safeTeam,
+            subject: `${subjPrefix}${params.adminEmail.subject}`,
+            html: params.adminEmail.html,
+            ...(params.adminEmail.text ? { text: params.adminEmail.text } : {}),
+          });
+          if (!adminRes.error && adminRes.data?.id) {
+            adminAccepted = true;
+            adminResendId = String(adminRes.data.id);
+          } else if (adminRes.error) {
+            lastError = String(adminRes.error.message || adminRes.error);
+            console.error(`[Resend Admin Error:${params.flow}]`, adminRes.error);
+          }
+        } catch (err: any) {
+          lastError = err?.message || String(err);
+          console.error(`[Resend Admin Exception:${params.flow}]`, err);
+        }
+      })()
+    );
   }
 
   if (safeClient) {
-    try {
-      const clientRes = await resend.emails.send({
-        from: params.clientEmail.from,
-        to: [safeClient],
-        subject: `${subjPrefix}${params.clientEmail.subject}`,
-        html: params.clientEmail.html,
-        ...(params.clientEmail.text ? { text: params.clientEmail.text } : {}),
-      });
-      if (!clientRes.error && clientRes.data?.id) {
-        clientAccepted = true;
-        clientResendId = String(clientRes.data.id);
-      } else if (clientRes.error) {
-        lastError = String(clientRes.error.message || clientRes.error);
-        console.error(`[Resend Client Error:${params.flow}]`, clientRes.error);
-      }
-    } catch (err: any) {
-      lastError = err?.message || String(err);
-      console.error(`[Resend Client Exception:${params.flow}]`, err);
-    }
+    sendTasks.push(
+      (async () => {
+        try {
+          const clientRes = await resend.emails.send({
+            from: params.clientEmail.from,
+            to: [safeClient],
+            subject: `${subjPrefix}${params.clientEmail.subject}`,
+            html: params.clientEmail.html,
+            ...(params.clientEmail.text ? { text: params.clientEmail.text } : {}),
+          });
+          if (!clientRes.error && clientRes.data?.id) {
+            clientAccepted = true;
+            clientResendId = String(clientRes.data.id);
+          } else if (clientRes.error) {
+            lastError = String(clientRes.error.message || clientRes.error);
+            console.error(`[Resend Client Error:${params.flow}]`, clientRes.error);
+          }
+        } catch (err: any) {
+          lastError = err?.message || String(err);
+          console.error(`[Resend Client Exception:${params.flow}]`, err);
+        }
+      })()
+    );
+  }
+
+  if (sendTasks.length > 0) {
+    await Promise.all(sendTasks);
   }
 
   if (!isProdMode) {

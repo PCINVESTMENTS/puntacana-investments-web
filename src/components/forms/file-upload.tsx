@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { Label } from "@/components/ui/label";
 import { UploadCloud, CheckCircle2, Trash2, Loader2 } from "lucide-react";
 import { useState } from "react";
-import imageCompression from "browser-image-compression";
+import { compressImageFile } from "@/lib/clientImageCompress";
 import { getKycDict } from "@/dictionaries/kyc";
 
 interface FileUploadProps {
@@ -37,25 +37,13 @@ export function FileUpload({ name, label, description }: FileUploadProps) {
         try {
             let fileToUpload = file;
             
-            // Aggressive client-side compression for images before setting to form state
+            // Fast native Canvas compression for images (no web-worker stall on iOS/Safari, preserves real filename)
             if (file.type.startsWith('image/')) {
-                const options = {
-                    maxSizeMB: 1, // Compress to under 1MB
-                    maxWidthOrHeight: 1920,
-                    useWebWorker: true,
-                    initialQuality: 0.7
-                };
-                const compressed = await imageCompression(file, options);
-                const outType = compressed.type || file.type || 'image/jpeg';
-                const extByMime: Record<string, string> = {
-                    'image/png': '.png',
-                    'image/webp': '.webp',
-                    'image/jpeg': '.jpg',
-                };
-                const origExtMatch = file.name.match(/\.[a-zA-Z0-9]+$/);
-                const targetExt = extByMime[outType] || (origExtMatch ? origExtMatch[0].toLowerCase() : '.jpg');
-                const baseName = file.name.replace(/\.[^/.]+$/, '') || name;
-                fileToUpload = new File([compressed], `${baseName}${targetExt}`, { type: outType });
+                fileToUpload = await compressImageFile(file, {
+                    maxDimension: 1600,
+                    quality: 0.84,
+                    maxTargetBytes: 500 * 1024,
+                });
             }
 
             // Set the raw File in the React Hook Form state so it can be picked up by FormData on final submission
