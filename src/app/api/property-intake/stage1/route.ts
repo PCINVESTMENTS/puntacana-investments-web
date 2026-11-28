@@ -7,7 +7,12 @@ import {
   isCloudStagingSimulatedMode,
   recordCloudStagingOutboxEvent,
 } from "@/lib/localSandbox";
-import { normalizeLang } from "@/lib/formEmails";
+import {
+  PCI_CLIENT_FROM,
+  PCI_TEAM_FROM,
+  normalizeLang,
+  resolveExecutionPolicy,
+} from "@/lib/formEmails";
 
 export async function POST(request: Request) {
   try {
@@ -87,17 +92,28 @@ export async function POST(request: Request) {
 
     let emailSent = false;
     if (isCrmV2RealEmailDeliveryMode()) {
-      const dispatch = await dispatchCloudStagingStage2Emails({
-        flow: "property_intake_stage1",
-        referenceCode: code,
-        crmInquiryCode: crmCode,
-        clientEmail: ownerEmail,
-        teamSubject: `[Captación ${code}] ${ownerName} · ${locationLabel}`,
-        teamHtml,
-        clientSubject,
-        clientHtml,
-      });
-      emailSent = Boolean(dispatch?.sent);
+      const policy = resolveExecutionPolicy(ownerEmail);
+      if (policy.allowed) {
+        const dispatch = await dispatchCloudStagingStage2Emails({
+          flow: "property_intake_stage1",
+          referenceCode: code,
+          crmInquiryCode: crmCode,
+          lang,
+          teamRecipients: policy.teamRecipients,
+          clientRecipient: policy.clientRecipient,
+          adminEmail: {
+            from: PCI_TEAM_FROM,
+            subject: `[Captación ${code}] ${ownerName} · ${locationLabel}`,
+            html: teamHtml,
+          },
+          clientEmail: {
+            from: PCI_CLIENT_FROM,
+            subject: clientSubject,
+            html: clientHtml,
+          },
+        });
+        emailSent = Boolean(dispatch?.clientAccepted);
+      }
     } else if (isCloudStagingSimulatedMode()) {
       await recordCloudStagingOutboxEvent({
         flow: "property_intake_stage1",

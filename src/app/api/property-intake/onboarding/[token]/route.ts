@@ -7,7 +7,12 @@ import {
   isCloudStagingSimulatedMode,
   recordCloudStagingOutboxEvent,
 } from "@/lib/localSandbox";
-import { normalizeLang } from "@/lib/formEmails";
+import {
+  PCI_CLIENT_FROM,
+  PCI_TEAM_FROM,
+  normalizeLang,
+  resolveExecutionPolicy,
+} from "@/lib/formEmails";
 
 export async function GET(
   _request: Request,
@@ -149,17 +154,28 @@ export async function POST(
 
     let emailSent = false;
     if (isCrmV2RealEmailDeliveryMode() && !data.already_submitted) {
-      const dispatch = await dispatchCloudStagingStage2Emails({
-        flow: "property_intake_stage2",
-        referenceCode: code,
-        crmInquiryCode: String(intake.crm_inquiry_code || ""),
-        clientEmail: ownerEmail,
-        teamSubject: `[Captación Fase 2 Completa · ${code}] ${propTitle} (${mandateLabelEs} · ${commPct}%)`,
-        teamHtml,
-        clientSubject,
-        clientHtml,
-      });
-      emailSent = Boolean(dispatch?.sent);
+      const policy = resolveExecutionPolicy(ownerEmail);
+      if (policy.allowed) {
+        const dispatch = await dispatchCloudStagingStage2Emails({
+          flow: "property_intake_stage2",
+          referenceCode: code,
+          crmInquiryCode: String(intake.crm_inquiry_code || ""),
+          lang,
+          teamRecipients: policy.teamRecipients,
+          clientRecipient: policy.clientRecipient,
+          adminEmail: {
+            from: PCI_TEAM_FROM,
+            subject: `[Captación Fase 2 Completa · ${code}] ${propTitle} (${mandateLabelEs} · ${commPct}%)`,
+            html: teamHtml,
+          },
+          clientEmail: {
+            from: PCI_CLIENT_FROM,
+            subject: clientSubject,
+            html: clientHtml,
+          },
+        });
+        emailSent = Boolean(dispatch?.clientAccepted);
+      }
     } else if (isCloudStagingSimulatedMode() && !data.already_submitted) {
       await recordCloudStagingOutboxEvent({
         flow: "property_intake_stage2",

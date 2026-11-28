@@ -45,8 +45,8 @@ const FALLBACK_METADATA = {
     condohotel: ["Gestión Hotelera Incluida", "Ley CONFOTUR (15 años)", "Playa Privada", "Piscina Resort", "Restaurantes y Spa", "Amueblado Llave en Mano", "Alta Rentabilidad Airbnb"],
     resorts: ["Frente de Playa", "Permisos Turísticos", "Infraestructura Completa", "Ley CONFOTUR", "Restaurantes / Club de Playa", "Potencial de Expansión"],
   },
-  max_stage1_photos: 4,
-  max_stage2_extra_photos: 12,
+  max_stage1_photos: 8,
+  max_stage2_extra_photos: 16,
 };
 
 export async function GET() {
