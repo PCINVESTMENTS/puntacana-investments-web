@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getPhase4BackendBaseUrl } from "@/lib/localSandbox";
+import { getPhase4BackendBaseUrl, getServerStagingApiKey } from "@/lib/localSandbox";
 
 const FALLBACK_METADATA = {
   locations: [
@@ -51,9 +51,11 @@ const FALLBACK_METADATA = {
 
 export async function GET() {
   const backendBase = getPhase4BackendBaseUrl();
+  const apiKey = getServerStagingApiKey();
   if (backendBase) {
     try {
       const res = await fetch(`${backendBase}/api/property-intake/metadata/`, {
+        headers: apiKey ? { "X-API-KEY": apiKey } : {},
         cache: "no-store",
         signal: AbortSignal.timeout(5000),
       });

@@ -20,13 +20,17 @@ export async function GET(
 ) {
   const { token } = await context.params;
   const backendBase = getPhase4BackendBaseUrl();
+  const apiKey = getServerStagingApiKey();
   if (!backendBase) {
     return NextResponse.json({ error: "Backend no configurado.", valid: false }, { status: 503 });
   }
   try {
     const res = await fetch(
       `${backendBase}/api/property-intake/onboarding/${encodeURIComponent(token)}/`,
-      { cache: "no-store" }
+      {
+        headers: apiKey ? { "X-API-KEY": apiKey } : {},
+        cache: "no-store",
+      }
     );
     const data = await res.json().catch(() => ({}));
     return NextResponse.json(data, { status: res.status });
