@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   FaBuilding,
   FaCamera,
@@ -75,6 +75,27 @@ export default function PropertyOnboardingForm({
   const [roiEstimate, setRoiEstimate] = useState("");
   const [operatorBrand, setOperatorBrand] = useState("");
   const [projectedNightlyRate, setProjectedNightlyRate] = useState("");
+  // Full Hotel / Resort Specs
+  const [hotelCategoryStars, setHotelCategoryStars] = useState("");
+  const [hotelOperatingStatus, setHotelOperatingStatus] = useState("");
+  const [hotelMealPlan, setHotelMealPlan] = useState("");
+  const [hotelBrandContract, setHotelBrandContract] = useState("");
+  const [hotelSuitesCount, setHotelSuitesCount] = useState("");
+  const [hotelBuildingsCount, setHotelBuildingsCount] = useState("");
+  const [hotelExpansionKeys, setHotelExpansionKeys] = useState("");
+  const [hotelRestaurantsCount, setHotelRestaurantsCount] = useState("");
+  const [hotelBarsCount, setHotelBarsCount] = useState("");
+  const [hotelPoolsCount, setHotelPoolsCount] = useState("");
+  const [hotelAdrUsd, setHotelAdrUsd] = useState("");
+  const [hotelRevparUsd, setHotelRevparUsd] = useState("");
+  const [hotelOccupancyPct, setHotelOccupancyPct] = useState("");
+  const [hotelAnnualRevenueUsd, setHotelAnnualRevenueUsd] = useState("");
+  const [hotelEbitdaUsd, setHotelEbitdaUsd] = useState("");
+  const [hotelStaffCount, setHotelStaffCount] = useState("");
+  const [hotelMiturLicense, setHotelMiturLicense] = useState(false);
+  const [hotelCasinoLicense, setHotelCasinoLicense] = useState(false);
+  const [hotelEnvPermits, setHotelEnvPermits] = useState(false);
+  const [hotelExtraDetails, setHotelExtraDetails] = useState("");
   const [paymentReserve, setPaymentReserve] = useState("");
   const [paymentContract, setPaymentContract] = useState("");
   const [paymentConstruction, setPaymentConstruction] = useState("");
@@ -103,6 +124,7 @@ export default function PropertyOnboardingForm({
   // Step 4 — Encrypted Legal Documents + Commercialization Authorization
   const [docTitulo, setDocTitulo] = useState<File | null>(null);
   const [docIdentidad, setDocIdentidad] = useState<File | null>(null);
+  const [docActaAsamblea, setDocActaAsamblea] = useState<File | null>(null);
   const [docRegistroMercantil, setDocRegistroMercantil] = useState<File | null>(null);
   const [docEstadoJuridico, setDocEstadoJuridico] = useState<File | null>(null);
   const [docAutorizacionFirmada, setDocAutorizacionFirmada] = useState<File | null>(null);
@@ -121,10 +143,32 @@ export default function PropertyOnboardingForm({
   const typeMeta = propertyTypes.find((t: any) => t.key === propertyType) || { category: "residential" };
   const isLand = propertyType === "land";
   const isCommercial = propertyType === "commercial";
+  const isResort = propertyType === "resorts";
   const isHospitality = propertyType === "condohotel" || propertyType === "resorts";
-  const isResidential = !isLand && !isCommercial;
+  const isResidential = !isLand && !isCommercial && !isResort;
   const isPreConstruction = ["off_plan", "pre_launch", "pre_construction", "under_construction"].includes(commercialStage);
   const activeAmenities = amenitiesByType[propertyType] || amenitiesByType.villa || [];
+
+  // Dynamic commission range rule:
+  // - Resort / Hotel priced > US$100,000,000 => owner chooses between 2% and 5%
+  // - Any other property => owner chooses between 5% and 10%
+  const numericPrice = Number(String(price || "").replace(/[^\d.]/g, "")) || 0;
+  const isMegaResort = isResort && numericPrice > 100_000_000;
+  const commissionOptions = isMegaResort
+    ? ["2", "2.5", "3", "3.5", "4", "4.5", "5"]
+    : ["5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
+  const commissionTierLabel = isMegaResort
+    ? "Resort / Hotel superior a US$100,000,000 · Rango elegible: 2% hasta 5%"
+    : "Escala estándar de corretaje · Rango elegible: 5% hasta 10%";
+
+  useEffect(() => {
+    const val = Number(commissionPercent);
+    if (isMegaResort) {
+      if (isNaN(val) || val < 2 || val > 5) setCommissionPercent("3");
+    } else {
+      if (isNaN(val) || val < 5 || val > 10) setCommissionPercent("5");
+    }
+  }, [isMegaResort, commissionPercent]);
 
   const toggleAmenity = (am: string) => {
     setSelectedAmenities((prev) =>
@@ -203,6 +247,26 @@ export default function PropertyOnboardingForm({
         roi_estimate: roiEstimate,
         operator_brand: operatorBrand,
         projected_nightly_rate: projectedNightlyRate,
+        hotel_category_stars: hotelCategoryStars,
+        hotel_operating_status: hotelOperatingStatus,
+        hotel_meal_plan: hotelMealPlan,
+        hotel_brand_contract: hotelBrandContract,
+        hotel_suites_count: hotelSuitesCount,
+        hotel_buildings_count: hotelBuildingsCount,
+        hotel_expansion_keys: hotelExpansionKeys,
+        hotel_restaurants_count: hotelRestaurantsCount,
+        hotel_bars_count: hotelBarsCount,
+        hotel_pools_count: hotelPoolsCount,
+        hotel_adr_usd: hotelAdrUsd,
+        hotel_revpar_usd: hotelRevparUsd,
+        hotel_occupancy_pct: hotelOccupancyPct,
+        hotel_annual_revenue_usd: hotelAnnualRevenueUsd,
+        hotel_ebitda_usd: hotelEbitdaUsd,
+        hotel_staff_count: hotelStaffCount,
+        hotel_mitur_license: hotelMiturLicense,
+        hotel_casino_license: hotelCasinoLicense,
+        hotel_env_permits: hotelEnvPermits,
+        hotel_extra_details: hotelExtraDetails.trim(),
         payment_reserve: paymentReserve,
         payment_contract: paymentContract,
         payment_construction: paymentConstruction,
@@ -246,6 +310,7 @@ export default function PropertyOnboardingForm({
       extraPhotos.forEach((p) => fd.append("extra_photos", p.file));
       if (docTitulo) fd.append("doc_titulo_propiedad", docTitulo);
       if (docIdentidad) fd.append("doc_identidad_propietario", docIdentidad);
+      if (docActaAsamblea) fd.append("doc_acta_asamblea", docActaAsamblea);
       if (docRegistroMercantil) fd.append("doc_registro_mercantil", docRegistroMercantil);
       if (docEstadoJuridico) fd.append("doc_estado_juridico_ipi", docEstadoJuridico);
       if (docAutorizacionFirmada) fd.append("doc_autorizacion_firmada", docAutorizacionFirmada);
@@ -616,29 +681,353 @@ export default function PropertyOnboardingForm({
                 </>
               )}
 
-              {(isHospitality || isCommercial) && (
+              {isCommercial && (
                 <>
                   <div>
-                    <label className="block text-xs uppercase text-gray-400 mb-1.5">
-                      {isCommercial ? "Unidades / Locales" : "Total Habitaciones / Llaves"}
-                    </label>
+                    <label className="block text-xs uppercase text-gray-400 mb-1.5">Unidades / Locales</label>
                     <input type="number" min="0" value={roomsCount} onChange={(e) => setRoomsCount(e.target.value)} className="w-full px-3.5 py-2.5 bg-black border border-white/15 text-white text-sm" />
                   </div>
                   <div>
                     <label className="block text-xs uppercase text-gray-400 mb-1.5">ROI Estimado Anual (%)</label>
                     <input type="text" value={roiEstimate} onChange={(e) => setRoiEstimate(e.target.value)} placeholder="Ej. 9.5%" className="w-full px-3.5 py-2.5 bg-black border border-white/15 text-white text-sm" />
                   </div>
-                  <div>
-                    <label className="block text-xs uppercase text-gray-400 mb-1.5">Marca Operadora (Opcional)</label>
-                    <input type="text" value={operatorBrand} onChange={(e) => setOperatorBrand(e.target.value)} className="w-full px-3.5 py-2.5 bg-black border border-white/15 text-white text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs uppercase text-gray-400 mb-1.5">Tarifa Proyectada / Noche (USD)</label>
-                    <input type="number" min="0" value={projectedNightlyRate} onChange={(e) => setProjectedNightlyRate(e.target.value)} className="w-full px-3.5 py-2.5 bg-black border border-white/15 text-white text-sm" />
-                  </div>
                 </>
               )}
             </div>
+
+            {/* Complete Hotel / Resort / Condohotel Institutional Details */}
+            {isHospitality && (
+              <div
+                data-stage2-hotel-specs="true"
+                className="p-5 bg-[#12100a] border border-[#E5D08F]/40 space-y-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5D08F]/20 pb-3">
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-widest text-[#E5D08F]">
+                      Ficha Hotelera / Resort Completa
+                    </h4>
+                    <p className="text-[11px] text-gray-400 mt-0.5">
+                      Detalla capacidad, clasificación, infraestructura, permisos y métricas financieras del hotel o resort.
+                    </p>
+                  </div>
+                  {isResort && (
+                    <span className="text-[10px] uppercase tracking-wider px-2.5 py-1 bg-[#E5D08F]/15 border border-[#E5D08F]/40 text-[#E5D08F] font-semibold">
+                      Evaluación Institucional Hotelera
+                    </span>
+                  )}
+                </div>
+
+                {/* 1. Clasificación y Operación */}
+                <div className="space-y-2">
+                  <p className="text-[11px] uppercase tracking-wider text-[#E5D08F]/90 font-semibold">
+                    A. Clasificación, Bandera y Operación
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Categoría / Estrellas</label>
+                      <select
+                        value={hotelCategoryStars}
+                        data-hotel-stars-select="true"
+                        onChange={(e) => setHotelCategoryStars(e.target.value)}
+                        className="w-full px-3 py-2.5 bg-black border border-white/15 text-white text-xs"
+                      >
+                        <option value="">Seleccionar...</option>
+                        <option value="3_stars">3 Estrellas</option>
+                        <option value="4_stars">4 Estrellas</option>
+                        <option value="5_stars">5 Estrellas</option>
+                        <option value="5_stars_luxury">5 Estrellas Gran Lujo / Ultra-Luxury</option>
+                        <option value="boutique">Hotel Boutique</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Estado Operativo Actual</label>
+                      <select
+                        value={hotelOperatingStatus}
+                        data-hotel-status-select="true"
+                        onChange={(e) => setHotelOperatingStatus(e.target.value)}
+                        className="w-full px-3 py-2.5 bg-black border border-white/15 text-white text-xs"
+                      >
+                        <option value="">Seleccionar...</option>
+                        <option value="operating">En Operación Activa</option>
+                        <option value="closed_ready">Cerrado / Listo para Reapertura</option>
+                        <option value="under_construction">En Construcción</option>
+                        <option value="permitted_project">Proyecto con Permisos / Terreno Hotelero</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Régimen / Plan Hotelero</label>
+                      <select
+                        value={hotelMealPlan}
+                        data-hotel-plan-select="true"
+                        onChange={(e) => setHotelMealPlan(e.target.value)}
+                        className="w-full px-3 py-2.5 bg-black border border-white/15 text-white text-xs"
+                      >
+                        <option value="">Seleccionar...</option>
+                        <option value="all_inclusive">Todo Incluido (All-Inclusive)</option>
+                        <option value="european_plan">Plan Europeo (Solo Habitación)</option>
+                        <option value="bed_and_breakfast">Desayuno Incluido (B&B)</option>
+                        <option value="mixed_boutique">Mixto / Boutique</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Cadena / Marca Operadora</label>
+                      <input
+                        type="text"
+                        value={operatorBrand}
+                        onChange={(e) => setOperatorBrand(e.target.value)}
+                        placeholder="Ej. Independiente, Hilton, Marriott, Meliá..."
+                        className="w-full px-3 py-2.5 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Situación de Contrato de Bandera / Gestión</label>
+                      <select
+                        value={hotelBrandContract}
+                        onChange={(e) => setHotelBrandContract(e.target.value)}
+                        className="w-full px-3 py-2.5 bg-black border border-white/15 text-white text-xs"
+                      >
+                        <option value="">Seleccionar...</option>
+                        <option value="unencumbered">Libre de Bandera / Sin Contrato (Unencumbered)</option>
+                        <option value="transferable_management">Con Contrato de Gestión Traspasable</option>
+                        <option value="franchise">Bajo Franquicia Internacional</option>
+                        <option value="self_operated">Operación Propia del Propietario</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Capacidad e Infraestructura Física */}
+                <div className="space-y-2 pt-2 border-t border-white/10">
+                  <p className="text-[11px] uppercase tracking-wider text-[#E5D08F]/90 font-semibold">
+                    B. Capacidad, Frente de Playa e Infraestructura
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Total Llaves / Habitaciones</label>
+                      <input
+                        type="number"
+                        min="0"
+                        data-hotel-rooms-input="true"
+                        value={roomsCount}
+                        onChange={(e) => setRoomsCount(e.target.value)}
+                        placeholder="Ej. 450"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Suites / Villas / Bungalows</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={hotelSuitesCount}
+                        onChange={(e) => setHotelSuitesCount(e.target.value)}
+                        placeholder="Ej. 60"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Edificios / Bloques</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={hotelBuildingsCount}
+                        onChange={(e) => setHotelBuildingsCount(e.target.value)}
+                        placeholder="Ej. 6"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Frente de Playa (m lineales)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        data-hotel-beachfront-m="true"
+                        value={frontageMeters}
+                        onChange={(e) => setFrontageMeters(e.target.value)}
+                        placeholder="Ej. 280"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Restaurantes (Cant.)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={hotelRestaurantsCount}
+                        onChange={(e) => setHotelRestaurantsCount(e.target.value)}
+                        placeholder="Ej. 8"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Bares / Lounges (Cant.)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={hotelBarsCount}
+                        onChange={(e) => setHotelBarsCount(e.target.value)}
+                        placeholder="Ej. 6"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Piscinas (Cant.)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={hotelPoolsCount}
+                        onChange={(e) => setHotelPoolsCount(e.target.value)}
+                        placeholder="Ej. 5"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Expansión Permitida (Llaves)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={hotelExpansionKeys}
+                        onChange={(e) => setHotelExpansionKeys(e.target.value)}
+                        placeholder="Ej. 150"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Métricas Financieras Hoteleras */}
+                <div className="space-y-2 pt-2 border-t border-white/10">
+                  <p className="text-[11px] uppercase tracking-wider text-[#E5D08F]/90 font-semibold">
+                    C. Desempeño Financiero y Operativo (Opcional / Confidencial)
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">ADR Promedio (US$/noche)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={hotelAdrUsd}
+                        onChange={(e) => setHotelAdrUsd(e.target.value)}
+                        placeholder="Ej. 320"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">RevPAR (US$/noche)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={hotelRevparUsd}
+                        onChange={(e) => setHotelRevparUsd(e.target.value)}
+                        placeholder="Ej. 255"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Ocupación Anual (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="any"
+                        value={hotelOccupancyPct}
+                        onChange={(e) => setHotelOccupancyPct(e.target.value)}
+                        placeholder="Ej. 82"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Cap Rate / ROI Estimado (%)</label>
+                      <input
+                        type="text"
+                        value={roiEstimate}
+                        onChange={(e) => setRoiEstimate(e.target.value)}
+                        placeholder="Ej. 10.5%"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Ingresos Brutos Anuales (US$)</label>
+                      <input
+                        type="text"
+                        value={hotelAnnualRevenueUsd}
+                        onChange={(e) => setHotelAnnualRevenueUsd(e.target.value)}
+                        placeholder="Ej. 38,000,000"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">EBITDA / NOI Anual (US$)</label>
+                      <input
+                        type="text"
+                        value={hotelEbitdaUsd}
+                        onChange={(e) => setHotelEbitdaUsd(e.target.value)}
+                        placeholder="Ej. 14,500,000"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Tarifa Proyectada / Noche</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={projectedNightlyRate}
+                        onChange={(e) => setProjectedNightlyRate(e.target.value)}
+                        placeholder="Ej. 350"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase text-gray-400 mb-1">Personal / Empleados</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={hotelStaffCount}
+                        onChange={(e) => setHotelStaffCount(e.target.value)}
+                        placeholder="Ej. 420"
+                        className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Licencias y Permisos Hoteleros + Detalles extra */}
+                <div className="space-y-3 pt-2 border-t border-white/10">
+                  <p className="text-[11px] uppercase tracking-wider text-[#E5D08F]/90 font-semibold">
+                    D. Licencias, Permisos y Notas de Infraestructura Hotelera
+                  </p>
+                  <div className="flex flex-wrap gap-4 text-xs text-gray-200">
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" checked={hotelMiturLicense} onChange={(e) => setHotelMiturLicense(e.target.checked)} className="accent-[#E5D08F]" />
+                      Licencia de Operación MITUR al día
+                    </label>
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" checked={hotelCasinoLicense} onChange={(e) => setHotelCasinoLicense(e.target.checked)} className="accent-[#E5D08F]" />
+                      Licencia de Casino / Juegos
+                    </label>
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" checked={hotelEnvPermits} onChange={(e) => setHotelEnvPermits(e.target.checked)} className="accent-[#E5D08F]" />
+                      Permisos de Medio Ambiente Vigentes
+                    </label>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] uppercase text-gray-400 mb-1">
+                      Otros detalles del hotel (renovaciones, concesión marítima, planta eléctrica, salones, deuda, etc.)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={hotelExtraDetails}
+                      onChange={(e) => setHotelExtraDetails(e.target.value)}
+                      placeholder="Ej. Renovado en 2024, concesión de playa vigente, planta desalinizadora propia, centro de convenciones para 1,200 personas..."
+                      className="w-full px-3 py-2 bg-black border border-white/15 text-white text-xs outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Key checkboxes */}
             <div className="flex flex-wrap gap-4 pt-1 text-xs text-gray-200">
@@ -896,24 +1285,40 @@ export default function PropertyOnboardingForm({
                 {docIdentidad && <p className="text-[11px] text-emerald-300">✓ {docIdentidad.name}</p>}
               </div>
 
-              {kycPersonType === "juridica" && (
-                <div className="p-4 bg-black/60 border border-white/15 space-y-2">
-                  <label className="block text-xs font-semibold text-white">
-                    3. Registro Mercantil, RNC y Acta de Asamblea (PDF / Imagen)
-                  </label>
-                  <input
-                    type="file"
-                    accept=".pdf,image/*"
-                    onChange={(e) => setDocRegistroMercantil(e.target.files?.[0] || null)}
-                    className="text-xs text-gray-300 w-full"
-                  />
-                  {docRegistroMercantil && <p className="text-[11px] text-emerald-300">✓ {docRegistroMercantil.name}</p>}
-                </div>
-              )}
+              <div className="p-4 bg-black/60 border border-[#E5D08F]/35 space-y-2">
+                <label className="block text-xs font-semibold text-[#E5D08F]">
+                  3. Acta de Asamblea (Resolución de Venta / Representación) {kycPersonType === "juridica" ? "*" : "(Sociedades / Opcional)"}
+                </label>
+                <p className="text-[11px] text-gray-400">
+                  Acta de asamblea que autoriza la venta/comercialización y designa al firmante autorizado.
+                </p>
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  data-stage2-doc-asamblea="true"
+                  onChange={(e) => setDocActaAsamblea(e.target.files?.[0] || null)}
+                  className="text-xs text-gray-300 w-full"
+                />
+                {docActaAsamblea && <p className="text-[11px] text-emerald-300">✓ {docActaAsamblea.name}</p>}
+              </div>
 
               <div className="p-4 bg-black/60 border border-white/15 space-y-2">
                 <label className="block text-xs font-semibold text-white">
-                  Certificación Estado Jurídico / Recibo IPI (Opcional)
+                  4. Registro Mercantil y RNC {kycPersonType === "juridica" ? "(Sociedad / Empresa)" : "(Si aplica sociedad)"}
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  data-stage2-doc-mercantil="true"
+                  onChange={(e) => setDocRegistroMercantil(e.target.files?.[0] || null)}
+                  className="text-xs text-gray-300 w-full"
+                />
+                {docRegistroMercantil && <p className="text-[11px] text-emerald-300">✓ {docRegistroMercantil.name}</p>}
+              </div>
+
+              <div className="p-4 bg-black/60 border border-white/15 space-y-2">
+                <label className="block text-xs font-semibold text-white">
+                  5. Certificación Estado Jurídico / Recibo IPI (Opcional)
                 </label>
                 <input
                   type="file"
@@ -924,9 +1329,9 @@ export default function PropertyOnboardingForm({
                 {docEstadoJuridico && <p className="text-[11px] text-emerald-300">✓ {docEstadoJuridico.name}</p>}
               </div>
 
-              <div className="p-4 bg-black/60 border border-[#E5D08F]/35 space-y-2 sm:col-span-2">
+              <div className="p-4 bg-black/60 border border-[#E5D08F]/35 space-y-2">
                 <label className="block text-xs font-semibold text-[#E5D08F]">
-                  Carta / Autorización de Comercialización Firmada (Opcional si firmas digitalmente abajo)
+                  6. Carta / Autorización de Comercialización Firmada (Opcional si firmas digitalmente abajo)
                 </label>
                 <input
                   type="file"
@@ -940,40 +1345,98 @@ export default function PropertyOnboardingForm({
 
             {/* Digital Commercialization Authorization */}
             <div className="p-5 bg-[#12100a] border border-[#E5D08F]/45 space-y-4">
-              <div className="flex items-center gap-2 text-[#E5D08F] font-bold text-xs uppercase tracking-wider">
-                <FaShieldAlt className="w-4 h-4" /> Autorización Digital de Comercialización — Punta Cana Investments (PCI)
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[#E5D08F] font-bold text-xs uppercase tracking-wider">
+                  <FaShieldAlt className="w-4 h-4" /> Autorización Digital de Comercialización — Punta Cana Investments (PCI)
+                </div>
+                <span
+                  data-stage2-commission-tier="true"
+                  className="text-[10px] px-2.5 py-1 rounded bg-[#E5D08F]/15 border border-[#E5D08F]/40 text-[#E5D08F] font-semibold"
+                >
+                  {commissionTierLabel}
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] uppercase text-gray-400 mb-1">Modalidad</label>
-                  <select
-                    value={mandateType}
-                    onChange={(e) => setMandateType(e.target.value as any)}
-                    className="w-full px-3 py-2 bg-black border border-white/20 text-white text-xs"
+              {/* Explicit Exclusivity Selector Cards */}
+              <div className="space-y-1.5">
+                <label className="block text-[11px] uppercase text-gray-400">Modalidad de Comercialización *</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    data-stage2-mandate-exclusive="true"
+                    onClick={() => setMandateType("exclusive")}
+                    className={`p-3.5 border text-left transition-colors cursor-pointer ${
+                      mandateType === "exclusive"
+                        ? "bg-[#E5D08F]/15 border-[#E5D08F] text-white"
+                        : "bg-black/70 border-white/15 text-gray-300 hover:border-[#E5D08F]/50"
+                    }`}
                   >
-                    <option value="non_exclusive">No Exclusiva (Abierta)</option>
-                    <option value="exclusive">Exclusiva con PCI</option>
-                  </select>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#E5D08F]">
+                        Con Exclusividad
+                      </span>
+                      <span className={`w-3.5 h-3.5 rounded-full border ${mandateType === "exclusive" ? "bg-[#E5D08F] border-[#E5D08F]" : "border-white/40"}`} />
+                    </div>
+                    <p className="text-[11px] text-gray-400 mt-1">
+                      Punta Cana Investments gestiona y promociona la propiedad en exclusiva con prioridad comercial durante la vigencia acordada.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-stage2-mandate-non-exclusive="true"
+                    onClick={() => setMandateType("non_exclusive")}
+                    className={`p-3.5 border text-left transition-colors cursor-pointer ${
+                      mandateType === "non_exclusive"
+                        ? "bg-[#E5D08F]/15 border-[#E5D08F] text-white"
+                        : "bg-black/70 border-white/15 text-gray-300 hover:border-[#E5D08F]/50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#E5D08F]">
+                        Sin Exclusividad
+                      </span>
+                      <span className={`w-3.5 h-3.5 rounded-full border ${mandateType === "non_exclusive" ? "bg-[#E5D08F] border-[#E5D08F]" : "border-white/40"}`} />
+                    </div>
+                    <p className="text-[11px] text-gray-400 mt-1">
+                      Autorización abierta: el propietario conserva libertad de promocionar o vender por otros canales simultáneamente.
+                    </p>
+                  </button>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] uppercase text-gray-400 mb-1">Comisión Acordada (%)</label>
-                  <input
-                    type="text"
+                  <label className="block text-[11px] uppercase text-gray-400 mb-1">
+                    Comisión a Pagar elegida por el Propietario * ({isMegaResort ? "2% a 5%" : "5% a 10%"})
+                  </label>
+                  <select
                     value={commissionPercent}
+                    data-stage2-commission-select="true"
                     onChange={(e) => setCommissionPercent(e.target.value)}
-                    className="w-full px-3 py-2 bg-black border border-white/20 text-white text-xs"
-                  />
+                    className="w-full px-3 py-2.5 bg-black border border-[#E5D08F]/40 text-white text-xs font-semibold"
+                  >
+                    {commissionOptions.map((pct) => (
+                      <option key={pct} value={pct}>
+                        {pct}% de comisión sobre el precio de cierre
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-gray-400 mt-1">
+                    {isMegaResort
+                      ? "Aplicable a Resort / Hotel superior a US$100,000,000 (desde 2% hasta 5%)."
+                      : "Aplicable a propiedades y proyectos estándar (desde 5% hasta 10%). Para Resorts > US$100M el rango baja automáticamente a 2%–5%."}
+                  </p>
                 </div>
                 <div>
-                  <label className="block text-[11px] uppercase text-gray-400 mb-1">Vigencia (Meses)</label>
+                  <label className="block text-[11px] uppercase text-gray-400 mb-1">Vigencia de la Autorización (Meses)</label>
                   <input
                     type="number"
                     min="1"
                     max="36"
                     value={durationMonths}
                     onChange={(e) => setDurationMonths(e.target.value)}
-                    className="w-full px-3 py-2 bg-black border border-white/20 text-white text-xs"
+                    className="w-full px-3 py-2.5 bg-black border border-white/20 text-white text-xs"
                   />
                 </div>
               </div>
