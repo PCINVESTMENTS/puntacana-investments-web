@@ -202,8 +202,8 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
                 : "bg-gradient-to-b from-black/[0.17] to-transparent border-transparent"
                 }`}
         >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex justify-between items-center h-20 lg:h-24">
+            <div className="max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-6">
+                <div className="flex justify-between items-center h-20 lg:h-24 gap-2">
                     {/* Unified Logo */}
                     <div className="flex items-center flex-shrink-0">
                         <Link
@@ -216,23 +216,23 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
                                 }
                                 setIsOpen(false);
                             }}
-                            className="flex items-center justify-start transition-all duration-300 hover:opacity-90 group gap-2"
+                            className="flex items-center justify-start transition-all duration-300 hover:opacity-90 group gap-1.5"
                         >
                             <Image
                                 src="/images/logo-pci-investments-gold.webp"
                                 alt="Punta Cana Investments"
                                 width={120}
                                 height={120}
-                                className="w-[60px] h-[60px] sm:w-20 sm:h-20 xl:w-24 xl:h-24 object-contain"
-                                sizes="(max-width: 640px) 60px, (max-width: 1280px) 80px, 96px"
+                                className="w-[56px] h-[56px] sm:w-16 sm:h-16 xl:w-[74px] xl:h-[74px] object-contain"
+                                sizes="(max-width: 640px) 56px, (max-width: 1280px) 64px, 74px"
                             />
                             <Image
                                 src="/images/logo-pci-construction-gold.webp"
                                 alt="PCI Construction Group"
                                 width={120}
                                 height={120}
-                                className="w-[60px] h-[60px] sm:w-20 sm:h-20 xl:w-24 xl:h-24 object-contain"
-                                sizes="(max-width: 640px) 60px, (max-width: 1280px) 80px, 96px"
+                                className="w-[56px] h-[56px] sm:w-16 sm:h-16 xl:w-[74px] xl:h-[74px] object-contain"
+                                sizes="(max-width: 640px) 56px, (max-width: 1280px) 64px, 74px"
                             />
                         </Link>
                     </div>
@@ -244,14 +244,14 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
                     */}
 
                     {/* Desktop Menu */}
-                    <div className="hidden lg:flex items-center gap-x-2 xl:gap-x-5" data-navbar-menu="true">
+                    <div className="hidden lg:flex items-center gap-x-1.5 xl:gap-x-3 2xl:gap-x-4" data-navbar-menu="true">
                         {menuItems.map((item) => {
                             return (
                             <div key={item.id || item.name} className="relative group" data-nav-item={item.id}>
                                 <Link
                                     href={item.href || "#"}
                                     prefetch={false}
-                                    className="text-white hover:text-luxury-gold px-1 py-4 text-[10px] xl:text-xs font-bold transition-colors uppercase tracking-wider flex items-center gap-1 group-hover:text-luxury-gold whitespace-nowrap"
+                                    className="text-white hover:text-luxury-gold px-1 py-4 text-[10px] xl:text-[11px] font-bold transition-colors uppercase tracking-wide flex items-center gap-1 group-hover:text-luxury-gold whitespace-nowrap"
                                 >
                                     {item.name}
                                     {item.hasDropdown && <FaChevronDown aria-hidden="true" className="text-[10px] transition-transform group-hover:rotate-180" />}
@@ -282,7 +282,7 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
                             href={`/${lang}/sell-with-us`}
                             prefetch={false}
                             data-navbar-sell-cta="true"
-                            className="px-2.5 py-1.5 border border-luxury-gold/70 bg-luxury-gold/10 hover:bg-luxury-gold hover:text-black text-luxury-gold text-[10px] xl:text-[11px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                            className="px-2 py-1.5 border border-luxury-gold/70 bg-luxury-gold/10 hover:bg-luxury-gold hover:text-black text-luxury-gold text-[10px] xl:text-[11px] font-bold uppercase tracking-wide transition-colors whitespace-nowrap flex-shrink-0"
                         >
                             {lang === 'en' ? 'List With Us' : lang === 'fr' ? 'Vendre' : 'Vende con Nosotros'}
                         </Link>
@@ -296,7 +296,7 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
                                 title={favLabel}
                                 data-favorites-nav-btn="true"
                                 data-favorites-count={favCount}
-                                className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-bold transition-all cursor-pointer ml-1 ${
+                                className={`relative inline-flex items-center gap-1 px-2 py-1.5 rounded-full border text-xs font-bold transition-all cursor-pointer flex-shrink-0 ${
                                     favCount > 0
                                         ? "bg-rose-600/20 border-rose-500/70 text-rose-300 hover:bg-rose-600 hover:text-white"
                                         : "bg-white/5 border-white/15 text-white hover:border-luxury-gold hover:text-luxury-gold"
@@ -309,7 +309,7 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
 
                         {/* Language Switcher (preserves current property/route and query params across ES/EN/FR) */}
                         {showLanguageSwitcher && (
-                            <div className="flex gap-2 text-xs font-bold text-white border-l border-white/20 pl-3 ml-1">
+                            <div className="flex gap-1.5 text-[11px] font-bold text-white border-l border-white/20 pl-2.5 flex-shrink-0">
                                 <Link href={getLocalizedHref("es")} className={`hover:text-luxury-gold ${lang === 'es' ? 'text-luxury-gold' : ''}`}>ES</Link>
                                 <Link href={getLocalizedHref("en")} className={`hover:text-luxury-gold ${lang === 'en' ? 'text-luxury-gold' : ''}`}>EN</Link>
                                 <Link href={getLocalizedHref("fr")} className={`hover:text-luxury-gold ${lang === 'fr' ? 'text-luxury-gold' : ''}`}>FR</Link>
