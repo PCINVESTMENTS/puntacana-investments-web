@@ -175,20 +175,25 @@ async function saveLocalDueDiligenceDirect(formData: FormData) {
         if (ddCfg.enable_document_uploads === false) {
             return { error: 'La carga de documentos de Debida Diligencia está deshabilitada temporalmente.', status: 400 };
         }
-        const origName = fileObj.name || `${fieldName}.pdf`;
-        const ext = path.extname(origName).toLowerCase();
-        if (!ALLOWED_LOCAL_DD_EXTS.has(ext)) {
-            return { error: `Formato no permitido en '${fieldName}': ${origName}. Solo PDF, JPG, PNG o WebP.`, status: 400 };
-        }
+        let origName = fileObj.name || `${fieldName}.pdf`;
+        let ext = path.extname(origName).toLowerCase();
         const buf = Buffer.from(await fileObj.arrayBuffer());
         if (buf.length === 0) continue;
         if (buf.length > maxBytes) {
             return { error: `El archivo '${origName}' excede el límite de ${ddCfg.max_file_mb || 5} MB.`, status: 400 };
         }
+        const isPdfMagic = buf.subarray(0, 5).equals(Buffer.from('%PDF-'));
         const isPngMagic = buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
         const isJpegMagic = buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
         const isWebpMagic = buf.length >= 12 && buf.subarray(0, 4).equals(Buffer.from('RIFF')) && buf.subarray(8, 12).equals(Buffer.from('WEBP'));
-        if (ext === '.pdf' && !buf.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+        if (!ext && (isPdfMagic || isPngMagic || isJpegMagic || isWebpMagic)) {
+            ext = isPdfMagic ? '.pdf' : isPngMagic ? '.png' : isJpegMagic ? '.jpg' : '.webp';
+            origName = `${fieldName}${ext}`;
+        }
+        if (!ALLOWED_LOCAL_DD_EXTS.has(ext)) {
+            return { error: `Formato no permitido en '${fieldName}': ${origName}. Solo PDF, JPG, PNG o WebP.`, status: 400 };
+        }
+        if (ext === '.pdf' && !isPdfMagic) {
             return { error: `El archivo '${origName}' no tiene una cabecera PDF válida (%PDF-).`, status: 400 };
         }
         if (['.png', '.jpg', '.jpeg', '.webp'].includes(ext) && !(isPngMagic || isJpegMagic || isWebpMagic)) {

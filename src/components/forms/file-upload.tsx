@@ -45,7 +45,17 @@ export function FileUpload({ name, label, description }: FileUploadProps) {
                     useWebWorker: true,
                     initialQuality: 0.7
                 };
-                fileToUpload = await imageCompression(file, options);
+                const compressed = await imageCompression(file, options);
+                const outType = compressed.type || file.type || 'image/jpeg';
+                const extByMime: Record<string, string> = {
+                    'image/png': '.png',
+                    'image/webp': '.webp',
+                    'image/jpeg': '.jpg',
+                };
+                const origExtMatch = file.name.match(/\.[a-zA-Z0-9]+$/);
+                const targetExt = extByMime[outType] || (origExtMatch ? origExtMatch[0].toLowerCase() : '.jpg');
+                const baseName = file.name.replace(/\.[^/.]+$/, '') || name;
+                fileToUpload = new File([compressed], `${baseName}${targetExt}`, { type: outType });
             }
 
             // Set the raw File in the React Hook Form state so it can be picked up by FormData on final submission
