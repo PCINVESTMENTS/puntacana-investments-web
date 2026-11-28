@@ -61,6 +61,11 @@ export function Footer({ dict, lang }: FooterProps) {
             { id: "projects", href: `/${lang}/futuros-proyectos`, label: dict.footer.links.projects },
             { id: "investments", href: `/${lang}/investments`, label: dict.footer.links.investments },
             { id: "hotels", href: `/${lang}/properties?type=commercial`, label: dict.footer.links.hotels },
+            {
+                id: "sell_with_us",
+                href: `/${lang}/sell-with-us`,
+                label: lang === "en" ? "List Your Property" : lang === "fr" ? "Vendre avec Nous" : "Vende con Nosotros",
+            },
         ];
 
     const companyLinks = Array.isArray(fCfg?.company_links) && fCfg.company_links.length > 0

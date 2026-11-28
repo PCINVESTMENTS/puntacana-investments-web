@@ -109,6 +109,10 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
                 { label: types.land, href: `/${lang}/properties?type=land` },
                 { label: types.commercial, href: `/${lang}/properties?type=commercial` },
                 { label: dict.rent, href: `/${lang}/properties?status=rent` },
+                {
+                    label: lang === 'en' ? "★ List Your Property" : lang === 'fr' ? "★ Vendre ou Louer un Bien" : "★ Vende o Renta tu Propiedad",
+                    href: `/${lang}/sell-with-us`,
+                },
             ]
         },
         projects: {
@@ -273,6 +277,16 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
                             </div>
                         )})}
 
+                        {/* List Your Property CTA Pill */}
+                        <Link
+                            href={`/${lang}/sell-with-us`}
+                            prefetch={false}
+                            data-navbar-sell-cta="true"
+                            className="px-2.5 py-1.5 border border-luxury-gold/70 bg-luxury-gold/10 hover:bg-luxury-gold hover:text-black text-luxury-gold text-[10px] xl:text-[11px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                        >
+                            {lang === 'en' ? 'List With Us' : lang === 'fr' ? 'Vendre' : 'Vende con Nosotros'}
+                        </Link>
+
                         {/* Favorites Heart Drawer Button */}
                         {showFavoritesButton && (
                             <button
@@ -373,6 +387,17 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
                             )}
                         </div>
                     )})}
+                    <div className="pt-4">
+                        <Link
+                            href={`/${lang}/sell-with-us`}
+                            prefetch={false}
+                            onClick={() => setIsOpen(false)}
+                            data-navbar-sell-cta-mobile="true"
+                            className="block w-full text-center px-4 py-3.5 border border-luxury-gold bg-luxury-gold/15 hover:bg-luxury-gold hover:text-black text-luxury-gold text-sm font-bold uppercase tracking-widest transition-colors"
+                        >
+                            {lang === 'en' ? 'List Your Property With Us' : lang === 'fr' ? 'Vendez Votre Propriété' : 'Vende o Renta con Nosotros'}
+                        </Link>
+                    </div>
                     {showLanguageSwitcher && (
                         <div className="p-4 flex gap-6 justify-center mt-6 flex-wrap">
                             <Link href={getLocalizedHref("es")} onClick={() => setIsOpen(false)} className={`text-base font-bold p-3 ${lang === 'es' ? 'text-luxury-gold' : 'text-white'}`}>ESPAÑOL</Link>

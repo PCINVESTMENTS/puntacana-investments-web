@@ -13,6 +13,7 @@ const TestimonialsSection = nextDynamic(() => import("@/components/home/Testimon
 const BlogSection = nextDynamic(() => import("@/components/home/BlogSection"));
 const InvestmentsSection = nextDynamic(() => import("@/components/home/InvestmentsSection"));
 const OffMarketClub = nextDynamic(() => import("@/components/home/OffMarketClub"));
+const SellWithUsSection = nextDynamic(() => import("@/components/home/SellWithUsSection"));
 const FlyAndBuySection = nextDynamic(() => import("@/components/home/FlyAndBuySection"));
 const FutureProjectsSection = nextDynamic(() => import("@/components/home/FutureProjectsSection"));
 const LocationsSection = nextDynamic(() => import("@/components/home/LocationsSection").then(mod => mod.LocationsSection));
@@ -436,16 +437,23 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
     "investments",
     "fly_and_buy",
     "off_market",
+    "sell_with_us",
     "blog",
     "services",
     "testimonials",
     "about",
     "contact",
   ];
-  const sectionsOrder =
+  const rawOrder =
     Array.isArray(webManager?.homepage?.sections_order) && webManager!.homepage.sections_order!.length > 0
-      ? webManager!.homepage.sections_order!
-      : defaultSectionsOrder;
+      ? [...webManager!.homepage.sections_order!]
+      : [...defaultSectionsOrder];
+  if (!rawOrder.includes("sell_with_us")) {
+    const svcIdx = rawOrder.indexOf("services");
+    if (svcIdx >= 0) rawOrder.splice(svcIdx, 0, "sell_with_us");
+    else rawOrder.push("sell_with_us");
+  }
+  const sectionsOrder = rawOrder;
 
   const renderHomeSection = (sectionKey: string) => {
     switch (sectionKey) {
@@ -561,6 +569,12 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
         return secVis.show_off_market !== false ? (
           <div key="off_market" data-home-section="off_market">
             <OffMarketClub lang={lang} />
+          </div>
+        ) : null;
+      case "sell_with_us":
+        return (secVis as any).show_sell_with_us !== false ? (
+          <div key="sell_with_us" data-home-section="sell_with_us">
+            <SellWithUsSection lang={lang} />
           </div>
         ) : null;
       case "blog":
