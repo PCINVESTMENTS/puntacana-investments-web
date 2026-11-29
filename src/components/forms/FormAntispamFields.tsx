@@ -38,17 +38,19 @@ export function FormAntispamFields({
                 pointerEvents: 'none',
             }}
         >
-            <label htmlFor={inputId}>Website</label>
             <input
                 id={inputId}
                 type="text"
                 name="website_url"
                 defaultValue=""
+                readOnly
                 tabIndex={-1}
-                autoComplete="new-password"
+                autoComplete="off"
+                spellCheck={false}
                 data-lpignore="true"
                 data-1p-ignore="true"
                 data-bwignore="true"
+                data-form-type="other"
                 onChange={onHoneypotChange ? (e) => onHoneypotChange(e.target.value) : undefined}
             />
             <input type="hidden" name="form_loaded_at" value={loadedAt} readOnly />

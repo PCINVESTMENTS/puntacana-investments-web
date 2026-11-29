@@ -376,6 +376,9 @@ export function PersonaJuridicaForm() {
                     title: c.toastSuccessTitle,
                     description: j.toastSuccessDesc,
                 });
+                try {
+                    sessionStorage.removeItem(kycIdemStorageKey);
+                } catch {}
                 setDraft(null);
                 form.reset(defaultValues);
                 setSuccessMeta({

@@ -419,6 +419,9 @@ export function PersonaFisicaForm() {
                     title: c.toastSuccessTitle,
                     description: f.toastSuccessDesc,
                 });
+                try {
+                    sessionStorage.removeItem(kycIdemStorageKey);
+                } catch {}
                 setDraft(null);
                 form.reset(defaultValues);
                 setSuccessMeta({

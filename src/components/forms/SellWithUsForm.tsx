@@ -290,9 +290,14 @@ export default function SellWithUsForm({
         type="text"
         name="website_url_confirm"
         value={honeypot}
+        readOnly
         onChange={(e) => setHoneypot(e.target.value)}
         tabIndex={-1}
         autoComplete="off"
+        spellCheck={false}
+        data-lpignore="true"
+        data-1p-ignore="true"
+        data-bwignore="true"
         className="hidden"
         aria-hidden="true"
       />
