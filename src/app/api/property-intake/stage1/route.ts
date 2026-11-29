@@ -12,6 +12,7 @@ import {
   PCI_TEAM_FROM,
   normalizeLang,
   resolveExecutionPolicy,
+  wrapBrandedHtml,
 } from "@/lib/formEmails";
 
 export async function POST(request: Request) {
@@ -64,31 +65,62 @@ export async function POST(request: Request) {
         ? `Demande d'évaluation reçue (${code}) — Punta Cana Investments`
         : `Solicitud de Captación Recibida (${code}) — Punta Cana Investments`;
 
-    const clientHtml = `
-      <div style="font-family:Arial,sans-serif;background:#0a0a0a;color:#fff;padding:28px;max-width:600px;margin:0 auto;border:1px solid #c9ae5d;">
-        <h2 style="color:#c9ae5d;margin-top:0;">Punta Cana Investments (PCI)</h2>
-        <p>${lang === "en" ? `Hello ${ownerName},` : lang === "fr" ? `Bonjour ${ownerName},` : `Hola ${ownerName},`}</p>
-        <p>${
-          lang === "en"
-            ? `We have received your property evaluation request under reference <strong>${code}</strong> (${locationLabel}). Our team will review your property and photos and contact you shortly.`
-            : lang === "fr"
-            ? `Nous avons bien reçu votre demande de mise en vente/location sous la référence <strong>${code}</strong> (${locationLabel}). Notre équipe étudiera votre dossier et vous contactera sous peu.`
-            : `Hemos recibido tu solicitud de captación de propiedad bajo la referencia <strong>${code}</strong> (${locationLabel} · ${opLabel}). Nuestro equipo evaluará las fotos y datos enviados y te contactaremos muy pronto.`
-        }</p>
-        ${crmCode ? `<p style="font-size:12px;color:#aaa;">CRM Ref: ${crmCode}</p>` : ""}
-      </div>`;
+    const clientHeading =
+      lang === "en"
+        ? "Property Evaluation Received"
+        : lang === "fr"
+        ? "Demande d'Évaluation Reçue"
+        : "Solicitud de Captación Recibida";
 
-    const teamHtml = `
-      <div style="font-family:Arial,sans-serif;background:#111;color:#fff;padding:24px;max-width:600px;margin:0 auto;border-top:3px solid #c9ae5d;">
-        <h3 style="color:#c9ae5d;margin-top:0;">Nueva Solicitud de Captación · ${code}</h3>
-        <p><strong>Propietario:</strong> ${ownerName} (${ownerEmail} · ${intake.owner_phone || "Sin teléfono"})</p>
-        <p><strong>Operación / Tipología:</strong> ${opLabel} · ${intake.property_type}</p>
-        <p><strong>Ubicación:</strong> ${locationLabel}</p>
-        <p><strong>Precio estimado:</strong> ${intake.currency || "USD"} ${intake.estimated_price || "A evaluar"}</p>
-        <p><strong>Fotos adjuntas:</strong> ${(intake.stage1_photos || []).length}</p>
-        <p><strong>CRM M04:</strong> ${crmCode || "Registrado"}</p>
-        <p>Revisa las fotos y envía el enlace de Fase 2 (KYC + Autorización) desde el Dashboard -> <strong>Captaciones</strong>.</p>
-      </div>`;
+    const footerSlogan =
+      lang === "en"
+        ? "Luxury Real Estate & Investment Advisory · Punta Cana, Dominican Republic"
+        : lang === "fr"
+        ? "Immobilier de Luxe & Conseil en Investissement · Punta Cana, République Dominicaine"
+        : "Bienes Raíces de Lujo & Asesoría de Inversión · Punta Cana, República Dominicana";
+
+    const clientHtml = wrapBrandedHtml(
+      clientHeading,
+      `
+        <p style="font-size: 15px; color: #e0e0e0; line-height: 1.6;">
+          ${lang === "en" ? `Hello <strong>${ownerName}</strong>,` : lang === "fr" ? `Bonjour <strong>${ownerName}</strong>,` : `Estimado/a <strong>${ownerName}</strong>,`}
+        </p>
+        <p style="font-size: 15px; color: #e0e0e0; line-height: 1.6;">
+          ${
+            lang === "en"
+              ? `We have received your property evaluation request under reference <strong style="color:#c9ae5d;">${code}</strong> (${locationLabel}). Our acquisitions team will review your property and photos and contact you shortly.`
+              : lang === "fr"
+              ? `Nous avons bien reçu votre demande de mise en vente/location sous la référence <strong style="color:#c9ae5d;">${code}</strong> (${locationLabel}). Notre équipe étudiera votre dossier et vous contactera sous peu.`
+              : `Hemos recibido tu solicitud de captación de propiedad bajo la referencia <strong style="color:#c9ae5d;">${code}</strong> (${locationLabel} · ${opLabel}). Nuestro equipo evaluará las fotos y datos enviados y te contactaremos muy pronto.`
+          }
+        </p>
+        <div style="background-color: #1a1a1a; padding: 16px 20px; border-left: 4px solid #c9ae5d; margin: 20px 0; border-radius: 4px;">
+          <p style="margin: 4px 0; font-size: 13px; color: #e0e0e0;"><strong style="color:#ffffff;">${lang === "en" ? "Reference" : lang === "fr" ? "Référence" : "Referencia"}:</strong> ${code}</p>
+          <p style="margin: 4px 0; font-size: 13px; color: #e0e0e0;"><strong style="color:#ffffff;">${lang === "en" ? "Location" : lang === "fr" ? "Emplacement" : "Ubicación"}:</strong> ${locationLabel}</p>
+          <p style="margin: 4px 0; font-size: 13px; color: #e0e0e0;"><strong style="color:#ffffff;">${lang === "en" ? "Photos Received" : lang === "fr" ? "Photos Reçues" : "Fotos Recibidas"}:</strong> ${(intake.stage1_photos || []).length}</p>
+          ${crmCode ? `<p style="margin: 4px 0; font-size: 12px; color: #999999;">CRM Ref: ${crmCode}</p>` : ""}
+        </div>
+      `,
+      footerSlogan
+    );
+
+    const teamHtml = wrapBrandedHtml(
+      `Nueva Solicitud de Captación · ${code}`,
+      `
+        <div style="background-color: #1a1a1a; padding: 18px 20px; border-left: 4px solid #c9ae5d; margin: 16px 0; border-radius: 4px;">
+          <p style="margin: 6px 0; font-size: 14px; color: #e0e0e0;"><strong style="color:#ffffff;">Propietario:</strong> ${ownerName} (${ownerEmail} · ${intake.owner_phone || "Sin teléfono"})</p>
+          <p style="margin: 6px 0; font-size: 14px; color: #e0e0e0;"><strong style="color:#ffffff;">Operación / Tipología:</strong> ${opLabel} · ${intake.property_type}</p>
+          <p style="margin: 6px 0; font-size: 14px; color: #e0e0e0;"><strong style="color:#ffffff;">Ubicación:</strong> ${locationLabel}</p>
+          <p style="margin: 6px 0; font-size: 14px; color: #e0e0e0;"><strong style="color:#ffffff;">Precio estimado:</strong> ${intake.currency || "USD"} ${intake.estimated_price || "A evaluar"}</p>
+          <p style="margin: 6px 0; font-size: 14px; color: #e0e0e0;"><strong style="color:#ffffff;">Fotos adjuntas:</strong> ${(intake.stage1_photos || []).length}</p>
+          <p style="margin: 6px 0; font-size: 14px; color: #e0e0e0;"><strong style="color:#ffffff;">CRM M04:</strong> ${crmCode || "Registrado"}</p>
+        </div>
+        <p style="font-size: 14px; color: #cccccc; line-height: 1.6;">
+          Revisa las fotos y envía el enlace de Fase 2 (KYC + Autorización) desde el Centro de Mando → <strong style="color:#c9ae5d;">Captaciones</strong>.
+        </p>
+      `,
+      "Centro de Mando · Punta Cana Investments"
+    );
 
     let emailSent = false;
     if (isCrmV2RealEmailDeliveryMode()) {

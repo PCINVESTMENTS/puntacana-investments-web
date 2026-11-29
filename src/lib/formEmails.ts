@@ -382,7 +382,7 @@ function escHtml(value: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
-function wrapBrandedHtml(title: string, innerHtml: string, footerSlogan: string): string {
+export function wrapBrandedHtml(title: string, innerHtml: string, footerSlogan: string): string {
   return `<html>
   <body style="font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #000000; color: #ffffff; max-width: 640px; margin: 0 auto; padding: 0;">
     <div style="background-color: #111111; padding: 32px 20px; text-align: center; border-bottom: 2px solid #c9ae5d;">
