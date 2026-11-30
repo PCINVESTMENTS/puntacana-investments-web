@@ -83,17 +83,17 @@ export async function stageDocumentDirect(
     }
 
     const fd = new FormData();
+    fd.append("upload_token", tokenInfo.token);
     fd.append("file", file, file.name || `${fieldName}.pdf`);
     fd.append("field_name", fieldName);
     if (options.allowOfficeDocs) {
       fd.append("allow_office_docs", "true");
     }
 
+    // Send HMAC token inside multipart FormData (CORS Simple Request -> zero OPTIONS preflight
+    // roundtrip on mobile/iPhone Safari and immune to proxy header stripping).
     const res = await fetch(tokenInfo.uploadUrl, {
       method: "POST",
-      headers: {
-        "X-KYC-Upload-Token": tokenInfo.token,
-      },
       body: fd,
     });
 
