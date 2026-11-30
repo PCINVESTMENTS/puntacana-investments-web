@@ -543,12 +543,43 @@ export async function fetchLocalSandboxDraftPreview(slug: string): Promise<(Prop
     try {
       if (fs.existsSync(previewFile)) {
         const raw = fs.readFileSync(previewFile, "utf-8");
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        return normalizeCatalogMediaOrigins({
+          sandbox_mode: true,
+          count: 1,
+          properties: [parsed],
+        }).properties[0] as any;
       }
     } catch (err) {
       console.error("Draft preview read error:", err);
     }
   }
+
+  // Cloud Staging & Production: fetch live draft securely from Railway via X-API-KEY
+  const baseUrl = getPhase4BackendBaseUrl();
+  const apiKey = getServerStagingApiKey();
+  if (baseUrl && apiKey) {
+    try {
+      const res = await fetch(
+        `${baseUrl}/api/properties-sandbox/draft-preview/${encodeURIComponent(slug)}/`,
+        {
+          headers: { "X-API-KEY": apiKey },
+          cache: "no-store",
+        }
+      );
+      if (res.ok) {
+        const parsed = await res.json();
+        return normalizeCatalogMediaOrigins({
+          sandbox_mode: true,
+          count: 1,
+          properties: [parsed],
+        }).properties[0] as any;
+      }
+    } catch (err) {
+      console.error("Remote draft preview fetch error:", err);
+    }
+  }
+
   const pub = await fetchLocalSandboxPropertyBySlug(slug);
   return pub as any;
 }

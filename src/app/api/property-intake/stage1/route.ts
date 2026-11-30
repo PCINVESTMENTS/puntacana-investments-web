@@ -15,6 +15,9 @@ import {
   wrapBrandedHtml,
 } from "@/lib/formEmails";
 
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const incoming = await request.formData();

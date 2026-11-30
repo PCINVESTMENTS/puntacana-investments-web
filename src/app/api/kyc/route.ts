@@ -25,6 +25,8 @@ import {
 
 const ALLOWED_LOCAL_DD_EXTS = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp']);
 
+export const maxDuration = 60;
+
 const KYC_DOC_LABELS: Record<string, string> = {
     doc_identidad_file: 'Fotocopia de documentos de identidad',
     doc_estado_cuenta_file: 'Constancia de fondos / Estado de cuenta',

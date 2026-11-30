@@ -18,7 +18,7 @@ export default function robots(): MetadataRoute.Robots {
                     'Applebot'
                 ],
                 allow: ['/'],
-                disallow: ['/api/', '/studio/'],
+                disallow: ['/api/', '/studio/', '/es/properties/preview/', '/en/properties/preview/', '/fr/properties/preview/'],
             },
             // 2. Block Model Training and Bulk Scrapers
             {
@@ -34,7 +34,7 @@ export default function robots(): MetadataRoute.Robots {
             {
                 userAgent: '*',
                 allow: ['/'],
-                disallow: ['/api/', '/studio/'],
+                disallow: ['/api/', '/studio/', '/es/properties/preview/', '/en/properties/preview/', '/fr/properties/preview/'],
             }
         ],
         sitemap: `${baseUrl}/sitemap.xml`,

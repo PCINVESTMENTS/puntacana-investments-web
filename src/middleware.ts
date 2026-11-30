@@ -106,7 +106,8 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
         try {
             const configReq = await fetch(`${API_URL}/api/security/config/current/`, {
                 next: { revalidate: 30 },
-                headers: buildEdgeApiHeaders()
+                headers: buildEdgeApiHeaders(),
+                signal: AbortSignal.timeout(2500),
             });
             if (configReq.ok) {
                 const config = await configReq.json();

@@ -1351,6 +1351,17 @@ export default function PropertyOnboardingForm({
               </span>
             </div>
 
+            <div className="p-3 bg-[#151208] border border-[#E5D08F]/35 text-[11px] text-amber-100/90 leading-relaxed">
+              <strong className="text-[#E5D08F]">
+                {t("Tamaño recomendado:", "Recommended file size:", "Taille recommandée :")}
+              </strong>{" "}
+              {t(
+                "Los archivos no deben pesar más de 5 MB cada uno (PDF o imagen). Si subes documentos más pesados o fotos de iPhone, el sistema los comprime automáticamente para que no fallen.",
+                "Files should not exceed 5 MB each (PDF or image). If you upload heavier files or iPhone photos, our system automatically compresses them for seamless delivery.",
+                "Les fichiers ne doivent pas dépasser 5 Mo chacun (PDF ou image). En cas de fichiers plus lourds ou photos iPhone, notre système les compresse automatiquement."
+              )}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-4 bg-black/60 border border-white/15 space-y-2">
                 <label className="block text-xs font-semibold text-white">

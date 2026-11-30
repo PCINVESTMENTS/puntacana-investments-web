@@ -1,26 +1,52 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 
+function isAuthorizedRevalidateRequest(request: NextRequest): boolean {
+    const provided = String(
+        request.nextUrl.searchParams.get('secret') ||
+            request.headers.get('x-revalidate-secret') ||
+            request.headers.get('x-api-key') ||
+            ''
+    ).trim();
+    if (!provided) return false;
+
+    const allowedSecrets = [
+        process.env.REVALIDATE_SECRET,
+        process.env.API_SHARED_SECRET,
+        process.env.DASHBOARD_AUTH_API_KEY,
+    ]
+        .map((v) => String(v || '').trim())
+        .filter(Boolean);
+
+    const a = Buffer.from(provided, 'utf8');
+    for (const candidate of allowedSecrets) {
+        const b = Buffer.from(candidate, 'utf8');
+        if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export async function POST(request: NextRequest) {
     try {
-        const secret = request.nextUrl.searchParams.get('secret') || request.headers.get('x-revalidate-secret');
-
-        if (secret !== process.env.REVALIDATE_SECRET && secret !== 'hardcoded-fallback-secret-for-now-if-env-fails') {
-            return NextResponse.json({ message: 'Invalid token' }, { status: 401 });
+        if (!isAuthorizedRevalidateRequest(request)) {
+            return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
         }
 
         const body = await request.json().catch(() => ({}));
-        const path = body.path || '/';
-        const type = body.type || 'layout';
+        const path = typeof body.path === 'string' && body.path.startsWith('/') ? body.path : '/';
+        const type = body.type === 'page' ? 'page' : 'layout';
 
-        // Revalidate the entire site by default to ensure changes hit everywhere
-        revalidatePath(path, type as any);
-        
-        // Also try tag revalidation if tags are provided
+        revalidatePath(path, type);
+
         if (body.tags && Array.isArray(body.tags)) {
             for (const tag of body.tags) {
-                // @ts-ignore
-                revalidateTag(tag);
+                if (typeof tag === 'string' && tag.trim()) {
+                    // @ts-ignore
+                    revalidateTag(tag.trim());
+                }
             }
         }
 

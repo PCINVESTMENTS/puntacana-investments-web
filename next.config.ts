@@ -143,7 +143,17 @@ const nextConfig: NextConfig = {
   // Trigger reload for image cache clear
   async headers() {
     const isLocalSandbox = Boolean(process.env.LOCAL_PROPERTIES_SANDBOX_FILE);
-    const frameHeaders = isLocalSandbox
+    const commonSecurityHeaders = [
+      { key: 'X-DNS-Prefetch-Control', value: 'on' },
+      { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+      { key: 'X-XSS-Protection', value: '1; mode=block' },
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'origin-when-cross-origin' },
+      ...(process.env.ENABLE_STAGING_NOINDEX === 'true'
+        ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }]
+        : []),
+    ];
+    const strictPublicFrameHeaders = isLocalSandbox
       ? [
           {
             key: 'Content-Security-Policy',
@@ -154,6 +164,15 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self';" },
         ];
+    const draftPreviewHeaders = [
+      ...commonSecurityHeaders,
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+      {
+        key: 'Content-Security-Policy',
+        value:
+          "frame-ancestors 'self' https://dashboard.puntacanainvestmentsrd.com https://pci-dashboard-staging.vercel.app http://127.0.0.1:3110 http://localhost:3110;",
+      },
+    ];
     const sandboxCorsRules = isLocalSandbox
       ? [
           {
@@ -181,20 +200,19 @@ const nextConfig: NextConfig = {
       : [];
     return [
       ...sandboxCorsRules,
+      // Dedicated private draft preview rule (allows Dashboard iframe ONLY on preview route + strictly noindex)
       {
-        source: '/:path*',
+        source: '/:lang(es|en|fr)/properties/preview/:slug',
+        headers: draftPreviewHeaders,
+      },
+      // All public pages keep strict SAMEORIGIN / frame-ancestors 'self'
+      {
+        source: '/((?!es/properties/preview/|en/properties/preview/|fr/properties/preview/).*)',
         headers: [
-          { key: 'X-DNS-Prefetch-Control', value: 'on' },
-          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
-          { key: 'X-XSS-Protection', value: '1; mode=block' },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'origin-when-cross-origin' },
-          ...(process.env.ENABLE_STAGING_NOINDEX === 'true'
-            ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }]
-            : []),
-          ...frameHeaders,
-        ]
-      }
+          ...commonSecurityHeaders,
+          ...strictPublicFrameHeaders,
+        ],
+      },
     ];
   },
 };
