@@ -12,8 +12,9 @@ export function SignaturePad() {
     const kycCommon = getKycDict(params?.lang as string).common;
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [isDrawing, setIsDrawing] = useState(false);
-    const { setValue, watch } = useFormContext();
+    const { setValue, watch, formState: { errors } } = useFormContext();
     const signature = watch("signature");
+    const sigError = errors?.signature?.message ? String(errors.signature.message) : "";
 
     useEffect(() => {
         // Init canvas with white background so JPEG export doesn't turn transparent pixels black
@@ -78,7 +79,7 @@ export function SignaturePad() {
             const canvas = canvasRef.current;
             if (canvas) {
                 // Compress to JPEG to prevent massive Base64 payloads
-                setValue("signature", canvas.toDataURL("image/jpeg", 0.4));
+                setValue("signature", canvas.toDataURL("image/jpeg", 0.4), { shouldValidate: true, shouldDirty: true });
             }
         }
     };
@@ -121,7 +122,12 @@ export function SignaturePad() {
                     <Eraser className="mr-2 h-4 w-4" /> {kycCommon.clearSignature}
                 </Button>
             </div>
-            <input type="hidden" {...{ name: "signature", value: signature || "" }} />
+            <input type="hidden" name="signature" value={signature || ""} readOnly />
+            {sigError && (
+                <p className="text-xs font-semibold text-red-400" role="alert">
+                    {sigError}
+                </p>
+            )}
         </div>
     );
 }

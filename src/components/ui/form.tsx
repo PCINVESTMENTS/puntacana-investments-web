@@ -68,10 +68,16 @@ const FormItem = React.forwardRef<
     React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => {
     const id = React.useId()
+    const fieldContext = React.useContext(FormFieldContext)
 
     return (
         <FormItemContext.Provider value={{ id }}>
-            <div ref={ref} className={cn("space-y-2", className)} {...props} />
+            <div
+                ref={ref}
+                data-field-name={fieldContext?.name || undefined}
+                className={cn("space-y-2 scroll-mt-28 transition-all", className)}
+                {...props}
+            />
         </FormItemContext.Provider>
     )
 })
@@ -131,7 +137,7 @@ const FormMessage = React.forwardRef<
         <p
             ref={ref}
             id={formMessageId}
-            className={cn("text-[0.8rem] font-medium text-red-500", className)}
+            className={cn("text-xs font-semibold text-red-400", className)}
             {...props}
         >
             {body}

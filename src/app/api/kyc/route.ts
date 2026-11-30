@@ -469,6 +469,12 @@ export async function POST(request: Request) {
             }
             const isDedup = Boolean(stageJson.deduplicated);
             const kycRef = String(stageJson.submission?.id || stageJson.id || '');
+            const customerCode = String(
+                stageJson.customer_code ||
+                    stageJson.submission?.customer_code ||
+                    stageJson.submission?.fields?.codigo_cliente ||
+                    ''
+            ).trim();
             let clientEmailAccepted = false;
             let adminEmailAccepted = false;
             let emailDispatchError = '';
@@ -484,6 +490,7 @@ export async function POST(request: Request) {
                         stage2Policy.clientRecipient || String(stageJson.submission?.email || '').trim();
                     const emailBundle = buildKycEmails({
                         referenceCode: kycRef,
+                        customerCode,
                         lang,
                         entityType,
                         subjectName,
@@ -565,6 +572,7 @@ export async function POST(request: Request) {
                     admin_email_sent: adminEmailAccepted,
                     ...(emailDispatchError ? { email_error: emailDispatchError } : {}),
                     resend_ids: resendIds,
+                    customer_code: customerCode,
                     deduplicated: isDedup,
                     opportunity_created: false,
                     crm_client_id: stageJson.crm_client_id || stageJson.submission?.crm_client_id || null,

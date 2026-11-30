@@ -1354,6 +1354,7 @@ export function buildFlyAndBuyEmails(input: FlyAndBuyEmailInput): {
 
 export interface KycEmailInput {
   referenceCode: string;
+  customerCode?: string;
   lang: SupportedLang;
   entityType: "Persona Física" | "Persona Jurídica";
   subjectName: string;
@@ -1368,6 +1369,7 @@ export function buildKycEmails(input: KycEmailInput): {
 } {
   const {
     referenceCode,
+    customerCode,
     lang,
     entityType,
     subjectName,
@@ -1377,11 +1379,13 @@ export function buildKycEmails(input: KycEmailInput): {
   } = input;
 
   const cleanName = String(subjectName || "").trim() || "Cliente KYC";
+  const cleanCustomerCode = String(customerCode || "").trim();
   const cleanPhone = String(phone || "").trim();
   const cleanCountry = String(country || "").trim();
 
   const adminRows: Array<{ label: string; value: string; href?: string }> = [
     { label: "Referencia KYC", value: referenceCode },
+    ...(cleanCustomerCode ? [{ label: "Código de Cliente", value: cleanCustomerCode }] : []),
     { label: "Tipo de expediente", value: entityType },
     { label: entityType === "Persona Jurídica" ? "Entidad / Razón social" : "Titular", value: cleanName },
     ...(clientEmail ? [{ label: "Correo electrónico", value: clientEmail, href: `mailto:${clientEmail}` }] : []),
@@ -1485,6 +1489,7 @@ export function buildKycEmails(input: KycEmailInput): {
       <div style="background-color: #161616; border: 1px solid #c9ae5d; padding: 14px 18px; margin: 18px 0; border-radius: 4px; text-align: center;">
         <span style="font-size: 12px; color: #aaaaaa; text-transform: uppercase; letter-spacing: 1px;">${escHtml(clientCopy.refLabel)}:</span>
         <strong style="display: block; color: #c9ae5d; font-family: monospace; font-size: 18px; margin-top: 4px;">${escHtml(referenceCode)}</strong>
+        ${cleanCustomerCode ? `<span style="display: block; font-size: 13px; color: #ffffff; margin-top: 6px; font-family: monospace;">${lang === "en" ? "Client Code" : lang === "fr" ? "Code Client" : "Código de Cliente"}: <strong style="color: #c9ae5d;">${escHtml(cleanCustomerCode)}</strong></span>` : ""}
         <span style="display: block; font-size: 12px; color: #cccccc; margin-top: 6px;">${escHtml(clientCopy.typeLabel)}: ${escHtml(localizedType)}</span>
       </div>
       <p style="font-size: 15px; line-height: 1.6; color: #e0e0e0;">${escHtml(clientCopy.body)}</p>

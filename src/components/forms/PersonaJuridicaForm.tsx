@@ -33,9 +33,11 @@ import {
 } from "@/components/ui/select";
 import { FileUpload } from "./file-upload";
 import { SignaturePad } from "./signature-pad";
-import { Building, Users, UserCheck, Banknote, FileText, CheckCircle, Pencil, Loader2, Landmark, PlusCircle, X, AlertCircle } from "lucide-react";
+import { Building, Users, UserCheck, Banknote, FileText, CheckCircle, Pencil, Loader2, Landmark, PlusCircle, X, AlertCircle, Sparkles, Info } from "lucide-react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { isStagedFileRef, stageDocumentDirect } from "@/lib/directStagedUpload";
+import { isAdultBirthDate } from "@/lib/schemas";
+import { extractValidationItems, scrollToAndHighlightField, type KycValidationItem } from "@/lib/kycValidationHelpers";
 
 const defaultValues: Partial<PersonaJuridicaData> = {
     customerCode: "",
@@ -50,7 +52,7 @@ const defaultValues: Partial<PersonaJuridicaData> = {
     legalRepFirstName: "",
     legalRepLastName: "",
     legalRepId: "",
-    legalRepBirthDate: new Date(),
+    legalRepBirthDate: undefined,
     legalRepAddress: "",
     legalRepPhone: "",
     legalRepEmail: "",
@@ -98,6 +100,7 @@ const dataURLtoFile = (dataurl: string, filename: string) => {
 
 interface KycSuccessMeta {
     dossierId: string;
+    customerCode: string;
     sandboxIsolated: boolean;
     emailSent: boolean;
     emailAttempted: boolean;
@@ -131,16 +134,23 @@ export function PersonaJuridicaForm() {
     const [hasLoadedDraft, setHasLoadedDraft] = useState(false);
     const [successMeta, setSuccessMeta] = useState<KycSuccessMeta | null>(null);
     const [submitError, setSubmitError] = useState<string | null>(null);
+    const [validationItems, setValidationItems] = useState<KycValidationItem[]>([]);
 
     useEffect(() => {
         if (draft && !hasLoadedDraft) {
             const parsedDraft = { ...draft };
             if (typeof parsedDraft.date === "string") parsedDraft.date = new Date(parsedDraft.date);
             if (typeof parsedDraft.incorporationDate === "string") parsedDraft.incorporationDate = new Date(parsedDraft.incorporationDate);
-            if (typeof parsedDraft.legalRepBirthDate === "string") parsedDraft.legalRepBirthDate = new Date(parsedDraft.legalRepBirthDate);
+            if (typeof parsedDraft.legalRepBirthDate === "string") {
+                const bd = new Date(parsedDraft.legalRepBirthDate);
+                parsedDraft.legalRepBirthDate = isAdultBirthDate(bd, 18) ? bd : undefined;
+            } else if (parsedDraft.legalRepBirthDate instanceof Date && !isAdultBirthDate(parsedDraft.legalRepBirthDate, 18)) {
+                parsedDraft.legalRepBirthDate = undefined;
+            }
             if (!Array.isArray(parsedDraft.socios) || parsedDraft.socios.length === 0) {
                 parsedDraft.socios = [{ nombre: "", identificacion: "", nacionalidad: "", porcentaje: "", cargo: "" }];
             }
+            parsedDraft.customerCode = "";
             // Never restore stale File/staged handles from localStorage drafts
             delete (parsedDraft as any).commercialRegistryFile;
             delete (parsedDraft as any).legalRepIdFile;
@@ -180,6 +190,7 @@ export function PersonaJuridicaForm() {
 
     const onSubmit = async (data: PersonaJuridicaData) => {
         setSubmitError(null);
+        setValidationItems([]);
         try {
             const subjectName = data.companyName.trim();
             const isLocalHost =
@@ -199,7 +210,7 @@ export function PersonaJuridicaForm() {
                     if (precheck.silentDrop) {
                         setDraft(null);
                         form.reset(defaultValues);
-                        setSuccessMeta({ dossierId: "", sandboxIsolated: false, emailSent: false, emailAttempted: false });
+                        setSuccessMeta({ dossierId: "", customerCode: "", sandboxIsolated: false, emailSent: false, emailAttempted: false });
                         return;
                     }
                     const preErr = precheck.error || c.toastValErrorDesc;
@@ -225,7 +236,7 @@ export function PersonaJuridicaForm() {
                     toast({ title: c.toastSuccessTitle, description: j.toastSuccessDesc });
                     setDraft(null);
                     form.reset(defaultValues);
-                    setSuccessMeta({ dossierId: precheckRefCode, sandboxIsolated: false, emailSent: Boolean((mailRes as any)?.emailSent), emailAttempted: true });
+                    setSuccessMeta({ dossierId: precheckRefCode, customerCode: "", sandboxIsolated: false, emailSent: Boolean((mailRes as any)?.emailSent), emailAttempted: true });
                     return;
                 }
             }
@@ -400,6 +411,12 @@ export function PersonaJuridicaForm() {
             if (res.ok || res.status === 201) {
                 const payload = await res.json().catch(() => ({}));
                 const dossierId = String(payload?.data?.id || payload?.id || precheckRefCode || "");
+                const customerCode = String(
+                    payload?.customer_code ||
+                        payload?.data?.customer_code ||
+                        payload?.data?.fields?.codigo_cliente ||
+                        ""
+                );
                 const sandboxIsolated = Boolean(isLocalHost || payload?.sandbox_isolated);
                 let emailSent = false;
                 let emailAttempted = false;
@@ -437,6 +454,7 @@ export function PersonaJuridicaForm() {
                 form.reset(defaultValues);
                 setSuccessMeta({
                     dossierId,
+                    customerCode,
                     sandboxIsolated,
                     emailSent,
                     emailAttempted,
@@ -481,17 +499,52 @@ export function PersonaJuridicaForm() {
     };
 
     const onError = (errors: any) => {
-        const firstErrorKey = Object.keys(errors)[0];
-        const errorElement = document.querySelector(`[name="${firstErrorKey}"]`);
+        const fieldLabels: Record<string, string> = {
+            date: j.date,
+            companyName: j.companyName,
+            incorporationDate: j.incorporationDate,
+            constitutionCountry: j.constitutionCountry,
+            city: j.city,
+            rnc: j.rnc,
+            legalRepFirstName: j.repFirstName,
+            legalRepLastName: j.repLastName,
+            legalRepId: j.repId,
+            legalRepBirthDate: j.repBirthDate,
+            legalRepAddress: j.repAddress,
+            legalRepPhone: j.repPhone,
+            legalRepEmail: j.repEmail,
+            legalRepProfession: j.repProfession,
+            legalRepPosition: j.repPosition,
+            legalRepDesignation: j.repDesignation,
+            fundsOrigin: j.fundsOrigin,
+            isPEP: j.isPepQuestion,
+            declaration: j.secDeclarations,
+            declaration2: j.declLicitTitle,
+            authorization: j.secDeclarations,
+            declaration4: j.secDeclarations,
+            signature: c.signatureTitle,
+        };
+        const orderedFields = [
+            "date", "companyName", "incorporationDate", "constitutionCountry", "city", "rnc",
+            "legalRepFirstName", "legalRepLastName", "legalRepId", "legalRepBirthDate",
+            "legalRepAddress", "legalRepPhone", "legalRepEmail", "legalRepProfession",
+            "legalRepPosition", "legalRepDesignation", "fundsOrigin", "isPEP",
+            "declaration", "declaration2", "authorization", "declaration4", "signature",
+        ];
+        const items = extractValidationItems(errors, fieldLabels, orderedFields);
+        setValidationItems(items);
+        setSubmitError(null);
 
+        const first = items[0];
         toast({
             title: c.toastMissingFieldsTitle,
-            description: c.toastMissingFieldsDesc,
+            description: first
+                ? `${first.label}: ${first.message}`
+                : c.toastMissingFieldsDesc,
         });
 
-        if (errorElement) {
-            errorElement.scrollIntoView({ behavior: "smooth", block: "center" });
-            (errorElement as HTMLElement).focus();
+        if (first) {
+            scrollToAndHighlightField(first.field);
         }
     };
 
@@ -532,12 +585,20 @@ export function PersonaJuridicaForm() {
             >
                 <CheckCircle className="w-20 h-20 text-green-500 mb-6" />
                 <h2 className="text-3xl font-bold text-white mb-3">{j.submitSuccessTitle}</h2>
-                {successMeta.dossierId && (
-                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-luxury-gold/15 border border-luxury-gold/40 text-luxury-gold font-mono text-sm font-bold mb-4">
-                        <span>{c.refLabel}</span>
-                        <span data-kyc-ref-code="true">{successMeta.dossierId}</span>
-                    </div>
-                )}
+                <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+                    {successMeta.dossierId && (
+                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-luxury-gold/15 border border-luxury-gold/40 text-luxury-gold font-mono text-sm font-bold">
+                            <span>{c.refLabel}</span>
+                            <span data-kyc-ref-code="true">{successMeta.dossierId}</span>
+                        </div>
+                    )}
+                    {successMeta.customerCode && (
+                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-sm font-bold">
+                            <span>{c.customerCodeLabel}</span>
+                            <span data-kyc-customer-code="true">{successMeta.customerCode}</span>
+                        </div>
+                    )}
+                </div>
                 <p className="text-gray-300 text-base md:text-lg mb-4 max-w-2xl mx-auto">{descText}</p>
                 <p className="text-xs text-gray-400 font-mono mb-6">{storageBadge}</p>
 
@@ -586,9 +647,38 @@ export function PersonaJuridicaForm() {
                     <h2 className="text-2xl font-bold uppercase border-b-2 border-black pb-2 mb-4">{j.printHeader}</h2>
                 </div>
 
+                <div className="flex items-center gap-2 rounded-lg border border-luxury-gold/25 bg-luxury-gold/5 px-4 py-2.5 text-xs text-gray-300 print:hidden">
+                    <Info className="h-4 w-4 shrink-0 text-luxury-gold" />
+                    <span>{c.requiredFieldsHint}</span>
+                </div>
+
                 <FormSection icon={<Building size={20} />} title={j.secGeneral}>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-                        <FormField control={form.control} name="customerCode" render={({ field }) => (<FormItem><FormLabel>{j.customerCode}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField
+                            control={form.control}
+                            name="customerCode"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel className="flex items-center gap-1.5">
+                                        {j.customerCode}
+                                        <span className="inline-flex items-center gap-1 rounded bg-luxury-gold/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-luxury-gold">
+                                            <Sparkles className="h-3 w-3" /> Auto
+                                        </span>
+                                    </FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            {...field}
+                                            value={c.customerCodeAutoPlaceholder}
+                                            readOnly
+                                            tabIndex={-1}
+                                            data-auto-customer-code="true"
+                                            className="cursor-not-allowed bg-zinc-900/70 border-luxury-gold/30 text-luxury-gold/90 font-mono text-xs"
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
                         <FormField control={form.control} name="date" render={({ field }) => (<FormItem><FormLabel>{j.date}</FormLabel><FormControl><DatePicker field={field} /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={form.control} name="companyName" render={({ field }) => (<FormItem><FormLabel>{j.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={form.control} name="commercialName" render={({ field }) => (<FormItem><FormLabel>{j.commercialName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
@@ -650,7 +740,18 @@ export function PersonaJuridicaForm() {
                         <FormField control={form.control} name="legalRepFirstName" render={({ field }) => (<FormItem><FormLabel>{j.repFirstName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={form.control} name="legalRepLastName" render={({ field }) => (<FormItem><FormLabel>{j.repLastName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={form.control} name="legalRepId" render={({ field }) => (<FormItem><FormLabel>{j.repId}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        <FormField control={form.control} name="legalRepBirthDate" render={({ field }) => (<FormItem><FormLabel>{j.repBirthDate}</FormLabel><FormControl><DatePicker field={field} /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField
+                            control={form.control}
+                            name="legalRepBirthDate"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>{j.repBirthDate}</FormLabel>
+                                    <FormControl><DatePicker field={field} minAgeYears={18} allowEmpty /></FormControl>
+                                    <p className="text-[11px] text-gray-400">{c.birthDateAdultHint}</p>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
                         <FormField control={form.control} name="legalRepAddress" render={({ field }) => (<FormItem className="md:col-span-2"><FormLabel>{j.repAddress}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={form.control} name="legalRepPhone" render={({ field }) => (<FormItem><FormLabel>{j.repPhone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={form.control} name="legalRepEmail" render={({ field }) => (<FormItem><FormLabel>{j.repEmail}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>)} />
@@ -738,6 +839,10 @@ export function PersonaJuridicaForm() {
 
                 <div className="print:hidden">
                     <FormSection icon={<FileText size={20} />} title={j.secDocuments}>
+                        <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+                            <Info className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
+                            <span>{c.docsLimitNote}</span>
+                        </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FileUpload name="commercialRegistryFile" label={j.docRegistry} description={c.fileDesc} />
                             <FileUpload name="legalRepIdFile" label={j.docRepId} description={c.fileDesc} />
@@ -780,11 +885,38 @@ export function PersonaJuridicaForm() {
                 <Separator className="bg-white/10" />
 
                 <FormSection icon={<Pencil size={20} />} title={c.signatureTitle}>
-                    <div className="space-y-4">
+                    <div className="space-y-4 scroll-mt-28 transition-all" data-field-name="signature">
                         <FormLabel className="text-white block mb-2 font-medium underline">{c.signatureRequired}</FormLabel>
                         <SignaturePad />
                     </div>
                 </FormSection>
+
+                {validationItems.length > 0 && (
+                    <div
+                        role="alert"
+                        data-kyc-validation-summary="juridica"
+                        className="mt-6 rounded-lg border border-red-500/50 bg-red-950/60 p-4 text-sm text-red-100 space-y-3 print:hidden"
+                    >
+                        <div className="flex items-start gap-2.5">
+                            <AlertCircle className="h-5 w-5 shrink-0 text-red-400 mt-0.5" />
+                            <p className="font-semibold">{c.missingFieldsBannerTitle}</p>
+                        </div>
+                        <ul className="space-y-1.5 pl-7 text-xs">
+                            {validationItems.map((item) => (
+                                <li key={`${item.field}-${item.message}`} className="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => scrollToAndHighlightField(item.field)}
+                                        className="font-semibold text-luxury-gold underline hover:text-white text-left cursor-pointer"
+                                    >
+                                        {item.label}
+                                    </button>
+                                    <span className="text-red-200">— {item.message}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
 
                 {submitError && (
                     <div
