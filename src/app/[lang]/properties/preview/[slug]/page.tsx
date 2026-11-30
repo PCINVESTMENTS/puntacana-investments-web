@@ -57,8 +57,8 @@ export default async function LocalDraftPreviewPage({
   };
 
   const bannerText = property.is_draft_preview
-    ? `VISTA PREVIA LOCAL DE BORRADOR · Código interno: ${property.internal_code || "Pendiente"} · Posición al publicar: #${property.catalog_position || 40} · Aún NO publicada en la web`
-    : `VISTA PREVIA LOCAL · Código interno: ${property.internal_code || "—"} · Posición catálogo: #${property.catalog_position || "—"}`;
+    ? `VISTA PREVIA PRIVADA DE BORRADOR · Código interno: ${property.internal_code || "Pendiente"} · Posición al publicar: #${property.catalog_position || 40} · Aún NO publicada en la web`
+    : `VISTA PREVIA PRIVADA · Código interno: ${property.internal_code || "—"} · Posición catálogo: #${property.catalog_position || "—"}`;
 
   // MODE 1: REAL CATALOG CARD PREVIEW
   if (view === "card") {
