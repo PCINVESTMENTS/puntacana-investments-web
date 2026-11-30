@@ -305,63 +305,80 @@ export async function dispatchCloudStagingStage2Emails(params: {
   let clientResendId = "";
   let lastError = "";
 
-  const sendTasks: Promise<void>[] = [];
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  if (safeTeam.length > 0) {
-    sendTasks.push(
-      (async () => {
-        try {
-          const adminRes = await resend.emails.send({
-            from: params.adminEmail.from,
-            to: safeTeam,
-            subject: `${subjPrefix}${params.adminEmail.subject}`,
-            html: params.adminEmail.html,
-            ...(params.adminEmail.text ? { text: params.adminEmail.text } : {}),
-          });
-          if (!adminRes.error && adminRes.data?.id) {
-            adminAccepted = true;
-            adminResendId = String(adminRes.data.id);
-          } else if (adminRes.error) {
-            lastError = String(adminRes.error.message || adminRes.error);
-            console.error(`[Resend Admin Error:${params.flow}]`, adminRes.error);
-          }
-        } catch (err: any) {
-          lastError = err?.message || String(err);
-          console.error(`[Resend Admin Exception:${params.flow}]`, err);
+  const sendWithRetry = async (
+    label: "Admin" | "Client",
+    payload: {
+      from: string;
+      to: string[];
+      subject: string;
+      html: string;
+      text?: string;
+      replyTo?: string;
+    }
+  ): Promise<{ accepted: boolean; id: string; error: string }> => {
+    let errMsg = "";
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const res = await resend.emails.send(payload as any);
+        if (!res.error && res.data?.id) {
+          return { accepted: true, id: String(res.data.id), error: "" };
         }
-      })()
-    );
+        errMsg = res.error ? String((res.error as any).message || JSON.stringify(res.error)) : "empty_resend_response";
+        console.error(`[Resend ${label} Error:${params.flow} attempt=${attempt}]`, res.error || errMsg);
+      } catch (err: any) {
+        errMsg = err?.message || String(err);
+        console.error(`[Resend ${label} Exception:${params.flow} attempt=${attempt}]`, errMsg);
+      }
+      if (attempt < 2) {
+        await sleep(950);
+      }
+    }
+    return { accepted: false, id: "", error: errMsg };
+  };
+
+  // Send sequentially with 550ms spacing to stay comfortably below Resend's 2 req/sec burst limit
+  if (safeTeam.length > 0) {
+    const adminOut = await sendWithRetry("Admin", {
+      from: params.adminEmail.from,
+      to: safeTeam,
+      subject: `${subjPrefix}${params.adminEmail.subject}`,
+      html: params.adminEmail.html,
+      ...(params.adminEmail.text ? { text: params.adminEmail.text } : {}),
+      ...(safeClient ? { replyTo: safeClient } : {}),
+    });
+    adminAccepted = adminOut.accepted;
+    adminResendId = adminOut.id;
+    if (!adminOut.accepted && adminOut.error) {
+      lastError = `admin:${adminOut.error}`;
+    }
   }
 
   if (safeClient) {
-    sendTasks.push(
-      (async () => {
-        try {
-          const clientRes = await resend.emails.send({
-            from: params.clientEmail.from,
-            to: [safeClient],
-            subject: `${subjPrefix}${params.clientEmail.subject}`,
-            html: params.clientEmail.html,
-            ...(params.clientEmail.text ? { text: params.clientEmail.text } : {}),
-          });
-          if (!clientRes.error && clientRes.data?.id) {
-            clientAccepted = true;
-            clientResendId = String(clientRes.data.id);
-          } else if (clientRes.error) {
-            lastError = String(clientRes.error.message || clientRes.error);
-            console.error(`[Resend Client Error:${params.flow}]`, clientRes.error);
-          }
-        } catch (err: any) {
-          lastError = err?.message || String(err);
-          console.error(`[Resend Client Exception:${params.flow}]`, err);
-        }
-      })()
-    );
+    if (safeTeam.length > 0) {
+      await sleep(550);
+    }
+    const clientOut = await sendWithRetry("Client", {
+      from: params.clientEmail.from,
+      to: [safeClient],
+      subject: `${subjPrefix}${params.clientEmail.subject}`,
+      html: params.clientEmail.html,
+      ...(params.clientEmail.text ? { text: params.clientEmail.text } : {}),
+    });
+    clientAccepted = clientOut.accepted;
+    clientResendId = clientOut.id;
+    if (!clientOut.accepted && clientOut.error) {
+      lastError = lastError ? `${lastError} | client:${clientOut.error}` : `client:${clientOut.error}`;
+    }
   }
 
-  if (sendTasks.length > 0) {
-    await Promise.all(sendTasks);
-  }
+  console.info(
+    `[PCI Email Dispatch] flow=${params.flow} ref=${params.referenceCode} prod=${isProdMode} ` +
+      `adminAccepted=${adminAccepted} adminId=${adminResendId || "-"} ` +
+      `clientAccepted=${clientAccepted} clientId=${clientResendId || "-"}` +
+      (lastError ? ` error=${lastError}` : "")
+  );
 
   if (!isProdMode) {
     await recordCloudStagingOutboxEvent({

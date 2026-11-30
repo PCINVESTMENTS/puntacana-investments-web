@@ -459,14 +459,19 @@ export async function POST(request: Request) {
             });
             const stageJson = await stageResp.json().catch(() => ({}));
             if (!stageResp.ok || !stageJson.success) {
+                console.error(
+                    `[KYC API] Backend rejected submission status=${stageResp.status} error=${String(stageJson.error || 'unknown')}`
+                );
                 return NextResponse.json(
-                    { success: false, error: stageJson.error || 'Error guardando Debida Diligencia cifrada en Staging.' },
+                    { success: false, error: stageJson.error || 'Error guardando Debida Diligencia cifrada en el servidor.' },
                     { status: stageResp.status || 500 }
                 );
             }
             const isDedup = Boolean(stageJson.deduplicated);
             const kycRef = String(stageJson.submission?.id || stageJson.id || '');
             let clientEmailAccepted = false;
+            let adminEmailAccepted = false;
+            let emailDispatchError = '';
             let resendIds: { admin?: string; client?: string } = {};
 
             if (isStage2Real && stage2Policy && stage2Policy.allowed) {
@@ -475,12 +480,14 @@ export async function POST(request: Request) {
                         String(stageJson.submission?.full_name || '').trim() ||
                         String(formData.get('razon_social') || `${formData.get('nombres') || ''} ${formData.get('apellidos') || ''}`).trim() ||
                         'Inversionista';
+                    const resolvedClientRecipient =
+                        stage2Policy.clientRecipient || String(stageJson.submission?.email || '').trim();
                     const emailBundle = buildKycEmails({
                         referenceCode: kycRef,
                         lang,
                         entityType,
                         subjectName,
-                        clientEmail: stage2Policy.clientRecipient,
+                        clientEmail: resolvedClientRecipient,
                         phone: String(stageJson.submission?.phone || ''),
                         country: String(formData.get('pais') || formData.get('pais_constitucion') || ''),
                     });
@@ -489,12 +496,38 @@ export async function POST(request: Request) {
                         referenceCode: kycRef,
                         lang,
                         teamRecipients: stage2Policy.teamRecipients,
-                        clientRecipient: stage2Policy.clientRecipient,
+                        clientRecipient: resolvedClientRecipient,
                         adminEmail: emailBundle.adminEmail,
                         clientEmail: emailBundle.clientEmail,
                     });
                     clientEmailAccepted = sent.clientAccepted;
+                    adminEmailAccepted = sent.adminAccepted;
+                    emailDispatchError = sent.error || '';
                     resendIds = { admin: sent.adminResendId, client: sent.clientResendId };
+
+                    // Record accurate Resend delivery status on the KYC dossier in Railway (non-blocking)
+                    try {
+                        await fetch(
+                            `${backendBase}/api/phase7-sandbox/due-diligence/${encodeURIComponent(kycRef)}/email-status/`,
+                            {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-API-KEY': apiKey,
+                                },
+                                body: JSON.stringify({
+                                    client_accepted: clientEmailAccepted,
+                                    admin_accepted: adminEmailAccepted,
+                                    client_resend_id: sent.clientResendId || '',
+                                    admin_resend_id: sent.adminResendId || '',
+                                    error: emailDispatchError,
+                                }),
+                                cache: 'no-store',
+                            }
+                        );
+                    } catch {
+                        // Non-blocking audit metadata update
+                    }
                 }
             } else if (!isDedup && kycRef) {
                 await recordCloudStagingOutboxEvent({
@@ -529,6 +562,8 @@ export async function POST(request: Request) {
                     email_handled_by_api: true,
                     email_attempted: isStage2Real && !isDedup,
                     email_sent: clientEmailAccepted,
+                    admin_email_sent: adminEmailAccepted,
+                    ...(emailDispatchError ? { email_error: emailDispatchError } : {}),
                     resend_ids: resendIds,
                     deduplicated: isDedup,
                     opportunity_created: false,

@@ -14,7 +14,8 @@ import {
   FaUserShield,
 } from "react-icons/fa";
 import SignaturePad from "./SignaturePad";
-import { compressImageFile } from "@/lib/clientImageCompress";
+import { compressImageFile, isHeicFile } from "@/lib/clientImageCompress";
+import { stageDocumentDirect } from "@/lib/directStagedUpload";
 
 interface PropertyOnboardingFormProps {
   token: string;
@@ -389,12 +390,40 @@ export default function PropertyOnboardingForm({
       fd.append("authorization_data", JSON.stringify(authPayload));
       extraPhotos.forEach((p) => fd.append("extra_photos", p.file));
       fd.append("extra_photo_categories", JSON.stringify(extraPhotos.map((p) => p.category)));
-      if (docTitulo) fd.append("doc_titulo_propiedad", docTitulo);
-      if (docIdentidad) fd.append("doc_identidad_propietario", docIdentidad);
-      if (docActaAsamblea) fd.append("doc_acta_asamblea", docActaAsamblea);
-      if (docRegistroMercantil) fd.append("doc_registro_mercantil", docRegistroMercantil);
-      if (docEstadoJuridico) fd.append("doc_estado_juridico_ipi", docEstadoJuridico);
-      if (docAutorizacionFirmada) fd.append("doc_autorizacion_firmada", docAutorizacionFirmada);
+
+      // Auto-stage heavy legal PDFs (> 1.2 MB), iPhone HEICs, or combined payloads > 2.8 MB
+      // directly to Railway so Captación Stage 2 never hits Vercel's 4.5 MB cap.
+      const stage2Docs: Array<{ field: string; file: File | null }> = [
+        { field: "doc_titulo_propiedad", file: docTitulo },
+        { field: "doc_identidad_propietario", file: docIdentidad },
+        { field: "doc_acta_asamblea", file: docActaAsamblea },
+        { field: "doc_registro_mercantil", file: docRegistroMercantil },
+        { field: "doc_estado_juridico_ipi", file: docEstadoJuridico },
+        { field: "doc_autorizacion_firmada", file: docAutorizacionFirmada },
+      ];
+      const stagedFilesMap: Record<string, string> = {};
+      const extraPhotosBytes = extraPhotos.reduce((acc, p) => acc + p.file.size, 0);
+      let runningBytes = extraPhotosBytes;
+
+      for (const item of stage2Docs) {
+        if (!item.file) continue;
+        const shouldStage =
+          isHeicFile(item.file) ||
+          item.file.size > 1.2 * 1024 * 1024 ||
+          runningBytes + item.file.size > 2.8 * 1024 * 1024;
+        if (shouldStage) {
+          const staged = await stageDocumentDirect(item.file, item.field, { allowOfficeDocs: true });
+          if (staged) {
+            stagedFilesMap[item.field] = staged.staged_id;
+            continue;
+          }
+        }
+        runningBytes += item.file.size;
+        fd.append(item.field, item.file);
+      }
+      if (Object.keys(stagedFilesMap).length > 0) {
+        fd.append("staged_files", JSON.stringify(stagedFilesMap));
+      }
 
       const res = await fetch(`/api/property-intake/onboarding/${encodeURIComponent(token)}`, {
         method: "POST",

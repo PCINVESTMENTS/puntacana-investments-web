@@ -33,8 +33,9 @@ import {
 } from "@/components/ui/select";
 import { FileUpload } from "./file-upload";
 import { SignaturePad } from "./signature-pad";
-import { Building, Users, UserCheck, Banknote, FileText, CheckCircle, Pencil, Loader2, Landmark, PlusCircle, X } from "lucide-react";
+import { Building, Users, UserCheck, Banknote, FileText, CheckCircle, Pencil, Loader2, Landmark, PlusCircle, X, AlertCircle } from "lucide-react";
 import { DatePicker } from "@/components/ui/date-picker";
+import { isStagedFileRef, stageDocumentDirect } from "@/lib/directStagedUpload";
 
 const defaultValues: Partial<PersonaJuridicaData> = {
     customerCode: "",
@@ -129,6 +130,7 @@ export function PersonaJuridicaForm() {
 
     const [hasLoadedDraft, setHasLoadedDraft] = useState(false);
     const [successMeta, setSuccessMeta] = useState<KycSuccessMeta | null>(null);
+    const [submitError, setSubmitError] = useState<string | null>(null);
 
     useEffect(() => {
         if (draft && !hasLoadedDraft) {
@@ -139,6 +141,13 @@ export function PersonaJuridicaForm() {
             if (!Array.isArray(parsedDraft.socios) || parsedDraft.socios.length === 0) {
                 parsedDraft.socios = [{ nombre: "", identificacion: "", nacionalidad: "", porcentaje: "", cargo: "" }];
             }
+            // Never restore stale File/staged handles from localStorage drafts
+            delete (parsedDraft as any).commercialRegistryFile;
+            delete (parsedDraft as any).legalRepIdFile;
+            delete (parsedDraft as any).shareholderAssemblyFile;
+            delete (parsedDraft as any).authorizedSignaturesFile;
+            delete (parsedDraft as any).shareholderListFile;
+            delete (parsedDraft as any).financialStatementsFile;
             form.reset(parsedDraft);
             setHasLoadedDraft(true);
         } else if (!draft && !hasLoadedDraft) {
@@ -157,12 +166,20 @@ export function PersonaJuridicaForm() {
     }, []);
     useEffect(() => {
         const timeoutId = setTimeout(() => {
-            setDraft(currentValues as Partial<PersonaJuridicaData>);
+            const serializable: Record<string, any> = { ...currentValues };
+            delete serializable.commercialRegistryFile;
+            delete serializable.legalRepIdFile;
+            delete serializable.shareholderAssemblyFile;
+            delete serializable.authorizedSignaturesFile;
+            delete serializable.shareholderListFile;
+            delete serializable.financialStatementsFile;
+            setDraft(serializable as Partial<PersonaJuridicaData>);
         }, 500);
         return () => clearTimeout(timeoutId);
     }, [currentValues, setDraft]);
 
     const onSubmit = async (data: PersonaJuridicaData) => {
+        setSubmitError(null);
         try {
             const subjectName = data.companyName.trim();
             const isLocalHost =
@@ -185,7 +202,9 @@ export function PersonaJuridicaForm() {
                         setSuccessMeta({ dossierId: "", sandboxIsolated: false, emailSent: false, emailAttempted: false });
                         return;
                     }
-                    toast({ title: c.toastValErrorTitle, description: precheck.error || c.toastValErrorDesc });
+                    const preErr = precheck.error || c.toastValErrorDesc;
+                    setSubmitError(preErr);
+                    toast({ title: c.toastValErrorTitle, description: preErr });
                     return;
                 }
                 precheckRefCode = precheck.referenceCode;
@@ -316,17 +335,52 @@ export function PersonaJuridicaForm() {
                 doc_estados_financieros_file: "financialStatementsFile",
             };
 
+            const stagedFilesMap: Record<string, string> = {};
+            const pendingDirectFiles: Array<{ djangoField: string; file: File }> = [];
+
             for (const [djangoField, formField] of Object.entries(fileMappings)) {
                 const fileData = data[formField as keyof typeof data];
                 if (!fileData) continue;
 
-                if (fileData instanceof Blob || fileData instanceof File) {
-                    formData.append(djangoField, fileData);
+                if (isStagedFileRef(fileData)) {
+                    stagedFilesMap[djangoField] = fileData.staged_id;
+                } else if (fileData instanceof File) {
+                    pendingDirectFiles.push({ djangoField, file: fileData });
+                } else if (fileData instanceof Blob) {
+                    pendingDirectFiles.push({
+                        djangoField,
+                        file: new File([fileData], `${djangoField}.bin`, { type: fileData.type || "application/octet-stream" }),
+                    });
                 } else if (typeof FileList !== "undefined" && fileData instanceof FileList && fileData.length > 0) {
-                    formData.append(djangoField, fileData[0]);
-                } else if (Array.isArray(fileData) && fileData.length > 0 && (fileData[0] instanceof Blob || fileData[0] instanceof File)) {
-                    formData.append(djangoField, fileData[0]);
+                    pendingDirectFiles.push({ djangoField, file: fileData[0] });
+                } else if (Array.isArray(fileData) && fileData.length > 0 && fileData[0] instanceof File) {
+                    pendingDirectFiles.push({ djangoField, file: fileData[0] });
                 }
+            }
+
+            // Cumulative Vercel payload safety net: auto-stage largest files directly to Railway if > 2.8 MB
+            const SAFE_COMBINED_BYTES = 2.8 * 1024 * 1024;
+            let combinedBytes = pendingDirectFiles.reduce((acc, item) => acc + item.file.size, 0);
+            if (combinedBytes > SAFE_COMBINED_BYTES) {
+                const bySizeDesc = [...pendingDirectFiles].sort((a, b) => b.file.size - a.file.size);
+                for (const item of bySizeDesc) {
+                    if (combinedBytes <= SAFE_COMBINED_BYTES) break;
+                    const staged = await stageDocumentDirect(item.file, item.djangoField);
+                    if (staged) {
+                        stagedFilesMap[item.djangoField] = staged.staged_id;
+                        combinedBytes -= item.file.size;
+                    }
+                }
+            }
+
+            for (const item of pendingDirectFiles) {
+                if (!stagedFilesMap[item.djangoField]) {
+                    formData.append(item.djangoField, item.file);
+                }
+            }
+
+            if (Object.keys(stagedFilesMap).length > 0) {
+                formData.append("staged_files", JSON.stringify(stagedFilesMap));
             }
 
             if (data.signature) {
@@ -399,18 +453,28 @@ export function PersonaJuridicaForm() {
                     result = { error: "Unparseable JSON error." };
                 }
             } else {
-                result = { success: false, error: `Error (${res.status})` };
+                result = {
+                    success: false,
+                    error:
+                        res.status === 413
+                            ? "Los archivos adjuntos superan el tamaño permitido por envío. Por favor vuelve a seleccionar el PDF para optimizarlo automáticamente."
+                            : `Error (${res.status})`,
+                };
             }
 
+            const errMessage = typeof result?.error === "string" ? result.error : c.toastValErrorDesc;
+            setSubmitError(errMessage);
             toast({
                 title: c.toastValErrorTitle,
-                description: typeof result?.error === "string" ? result.error : c.toastValErrorDesc,
+                description: errMessage,
             });
             console.error("KYC Submission Error:", result);
-        } catch (error) {
+        } catch (error: any) {
+            const errMessage = error?.message || c.toastConnErrorDesc;
+            setSubmitError(errMessage);
             toast({
                 title: c.toastConnErrorTitle,
-                description: c.toastConnErrorDesc,
+                description: errMessage,
             });
             console.error("Critical submission failed", error);
         }
@@ -721,6 +785,20 @@ export function PersonaJuridicaForm() {
                         <SignaturePad />
                     </div>
                 </FormSection>
+
+                {submitError && (
+                    <div
+                        role="alert"
+                        data-kyc-submit-error="juridica"
+                        className="mt-6 flex items-start gap-3 rounded-lg border border-red-500/50 bg-red-950/60 p-4 text-sm text-red-200"
+                    >
+                        <AlertCircle className="h-5 w-5 shrink-0 text-red-400 mt-0.5" />
+                        <div>
+                            <p className="font-semibold text-red-100">{c.toastValErrorTitle}</p>
+                            <p className="mt-1">{submitError}</p>
+                        </div>
+                    </div>
+                )}
 
                 <div className="flex flex-col-reverse gap-4 pt-8 sm:flex-row sm:justify-end print:hidden">
                     <Button type="button" variant="outline" onClick={handleSaveDraft} disabled={isSubmitting} className="bg-black/60 border-white/25 text-white hover:bg-white/10">{c.saveDraft}</Button>

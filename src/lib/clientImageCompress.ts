@@ -44,15 +44,34 @@ function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality: numb
   });
 }
 
+export function isHeicFile(file: File | null | undefined): boolean {
+  if (!file) return false;
+  const lowerType = String(file.type || "").toLowerCase();
+  const lowerName = String(file.name || "").toLowerCase();
+  return (
+    lowerType.includes("heic") ||
+    lowerType.includes("heif") ||
+    /\.(heic|heif)$/i.test(lowerName)
+  );
+}
+
 export async function compressImageFile(
   file: File,
   options: ImageCompressOptions = {}
 ): Promise<File> {
-  if (!file || !file.type || !file.type.toLowerCase().startsWith("image/")) {
+  if (!file) return file;
+  // Never rename or attempt canvas encoding on iPhone HEIC/HEIF directly here (server pillow-heif handles it losslessly)
+  if (isHeicFile(file)) {
+    return file;
+  }
+  const lowerType = String(file.type || "").toLowerCase();
+  const lowerName = String(file.name || "").toLowerCase();
+  const looksLikeRasterImage =
+    lowerType.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(lowerName);
+  if (!looksLikeRasterImage) {
     return file;
   }
   // Do not alter SVGs or GIFs
-  const lowerType = file.type.toLowerCase();
   if (lowerType.includes("svg") || lowerType.includes("gif")) {
     return file;
   }
@@ -68,8 +87,17 @@ export async function compressImageFile(
   if (file.size <= skipUnderBytes) {
     const extMatch = (file.name || "").match(/\.(png|jpe?g|webp)$/i);
     if (extMatch) return file;
-    const ext = lowerType.includes("png") ? ".png" : lowerType.includes("webp") ? ".webp" : ".jpg";
-    return new File([file], `${safeBaseName}${ext}`, { type: file.type, lastModified: Date.now() });
+    // Only normalize extension when MIME type explicitly confirms a standard raster format
+    if (lowerType.includes("png")) {
+      return new File([file], `${safeBaseName}.png`, { type: "image/png", lastModified: Date.now() });
+    }
+    if (lowerType.includes("webp")) {
+      return new File([file], `${safeBaseName}.webp`, { type: "image/webp", lastModified: Date.now() });
+    }
+    if (lowerType.includes("jpeg") || lowerType.includes("jpg")) {
+      return new File([file], `${safeBaseName}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
+    }
+    return file;
   }
 
   try {
