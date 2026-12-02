@@ -51,10 +51,10 @@ const COPY: Record<
     phonePlaceholder: "Ej. +1 809-555-0123",
     submit: "Confirmar y Descargar PDF",
     submitting: "Preparando tu Brochure VIP...",
-    privacyNote: "Sin spam. Descarga directa en segundos y copia en tu correo.",
-    doneTitle: "¡Tu Brochure VIP se está descargando!",
-    doneSub: "Ya registramos tu solicitud. Si la descarga no inició sola, haz clic en el botón de abajo:",
-    emailSentNote: "También enviamos una copia directa a tu correo electrónico.",
+    privacyNote: "Sin spam. Descarga directa en segundos y envío del PDF a tu correo.",
+    doneTitle: "¡Listo! Brochure PDF descargado y enviado a tu correo",
+    doneSub: "También enviamos una copia con el Brochure PDF a tu correo electrónico. Por favor revisa tu bandeja de entrada y verifica tu carpeta de Spam / Correo no deseado.",
+    emailSentNote: "PDF enviado a tu correo. Si no aparece en 1 minuto, revisa tu carpeta de Spam o Correo no deseado.",
     vipAlertCta: "Recibir nuevas propiedades compatibles (1 clic) →",
     manualBtn: "Abrir / Descargar PDF ahora",
     waBtn: "Consultar por WhatsApp con un Asesor",
@@ -73,10 +73,10 @@ const COPY: Record<
     phonePlaceholder: "e.g. +1 305-555-0199",
     submit: "Confirm & Download PDF",
     submitting: "Preparing your VIP Brochure...",
-    privacyNote: "No spam. Instant direct PDF download plus a copy to your inbox.",
-    doneTitle: "Your VIP Brochure is downloading!",
-    doneSub: "Your request is confirmed. If your browser didn't start the download automatically, tap below:",
-    emailSentNote: "We also sent a direct copy to your email inbox.",
+    privacyNote: "No spam. Instant direct PDF download plus the PDF emailed to your inbox.",
+    doneTitle: "Done! PDF Brochure downloaded & emailed to you",
+    doneSub: "We also sent a copy with the PDF Brochure to your email address. Please check your inbox as well as your Spam / Junk folder.",
+    emailSentNote: "PDF sent to your email. If you don't see it within 1 minute, please check your Spam / Junk folder.",
     vipAlertCta: "Get matching new properties in 1 click →",
     manualBtn: "Open / Download PDF now",
     waBtn: "Chat on WhatsApp with an Advisor",
@@ -95,10 +95,10 @@ const COPY: Record<
     phonePlaceholder: "Ex. +33 6 12 34 56 78",
     submit: "Confirmer et Télécharger le PDF",
     submitting: "Préparation de votre Brochure VIP...",
-    privacyNote: "Sans spam. Téléchargement immédiat et copie par e-mail.",
-    doneTitle: "Votre Brochure VIP est en cours de téléchargement !",
-    doneSub: "Votre demande est confirmée. Si le téléchargement ne démarre pas automatiquement, cliquez ci-dessous :",
-    emailSentNote: "Nous avons également envoyé une copie directe dans votre boîte e-mail.",
+    privacyNote: "Sans spam. Téléchargement immédiat et envoi du PDF par e-mail.",
+    doneTitle: "C'est prêt ! Brochure PDF téléchargée et envoyée",
+    doneSub: "Nous avons également envoyé le PDF à votre adresse e-mail. Veuillez vérifier votre boîte de réception ainsi que votre dossier Spam / Indésirables.",
+    emailSentNote: "PDF envoyé par e-mail. Si vous ne le voyez pas sous 1 minute, vérifiez votre dossier Spam / Indésirables.",
     vipAlertCta: "Recevoir les nouvelles propriétés compatibles (1 clic) →",
     manualBtn: "Ouvrir / Télécharger le PDF",
     waBtn: "Discuter sur WhatsApp avec un Conseiller",
@@ -217,7 +217,10 @@ export default function BrochureVipDownloadButton({
         crmCode: data.crm_inquiry_code || "",
         subscribeUrl: data.email_delivery?.subscribe_url || "",
       });
-      triggerDownload(data.download_url, data.filename || "PCI-Brochure-VIP.pdf");
+      // Slight delay so the user sees the confirmation & spam-folder notice cleanly before/while PDF downloads
+      setTimeout(() => {
+        triggerDownload(data.download_url, data.filename || "PCI-Brochure-VIP.pdf");
+      }, 650);
     } catch (err: any) {
       setErrorMsg(err?.message || "Ocurrió un error al preparar el Brochure.");
     } finally {
@@ -361,8 +364,8 @@ export default function BrochureVipDownloadButton({
                   <FaCheckCircle className="text-xl text-emerald-400 shrink-0" />
                   <div className="min-w-0">
                     <div className="font-bold text-white truncate">{confirmed.filename}</div>
-                    <div className="text-[11px] text-emerald-200/90 mt-0.5">
-                      {T.emailSentNote}
+                    <div className="text-[11px] text-emerald-200/95 mt-1 leading-relaxed" data-brochure-spam-notice="true">
+                      <span className="font-semibold text-white">{email.trim()}</span> — {T.emailSentNote}
                     </div>
                   </div>
                 </div>
