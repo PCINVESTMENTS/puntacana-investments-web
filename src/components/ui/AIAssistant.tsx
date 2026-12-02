@@ -19,6 +19,7 @@ import {
   FaSlidersH,
   FaKeyboard,
   FaPhoneSlash,
+  FaRedo,
 } from "react-icons/fa";
 import { useOfficialWhatsApp } from "@/components/layout/SiteConfigContext";
 
@@ -97,11 +98,40 @@ function pickSupportedRecorderMime(): string {
   return "";
 }
 
-const INSTANT_WELCOME_AUDIO: Record<LangCode, string> = {
-  es: "/audio/alejandro/es_welcome.m4a",
-  en: "/audio/alejandro/en_welcome.m4a",
-  fr: "/audio/alejandro/fr_welcome.m4a",
-};
+const ALEJANDRO_STORAGE_KEY = "pci_alejandro_conv_v2";
+const ALEJANDRO_STORAGE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours persistent continuity across navigation, pauses & voice/text switches
+const SILENT_WAV_DATA_URI = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+function isSimpleGreetingOrAck(text: string): boolean {
+  const clean = String(text || "").trim().toLowerCase();
+  if (!clean) return true;
+  if (clean.length > 44) return false;
+  // Any substantive real-estate, budget, zone, or info-lookup term -> needs lookup filler!
+  if (
+    /(villa|apartamento|condo|penthouse|solar|terreno|hotel|resort|comercial|local|b[aá]varo|cap\s*cana|punta\s*cana|vista\s*cana|white\s*sands|miches|romana|precio|cu[aá]nto|presupuesto|d[oó]lar|usd|mil|mill[oó]n|inversi[oó]n|invertir|vivienda|confotur|brochure|pdf|disponib|opci[oó]n|propiedad|busco|quiero|necesito|tienes|tienen|mu[eé]strame|dime|budget|invest|apartment|property|beach|price|how\s+much|looking\s+for|cherche|prix|maison|appartement)/i.test(
+      clean
+    )
+  ) {
+    return false;
+  }
+  return /^(?:¡|\s)*(?:hola|buenos?\s+d[ií]as?|buenas?\s+tardes?|buenas?\s+noches?|buenas|saludos|qu[eé]\s+tal|c[oó]mo\s+est[aá]s?|hola\s+alejandro|hi|hello|hey|good\s+(?:morning|afternoon|evening)|how\s+are\s+you|bonjour|bonsoir|salut|s[ií]|no|ok|okay|perfecto|gracias|muchas\s+gracias|excelente|claro|listo|entiendo|vale|de\s+acuerdo|me\s+parece\s+bien|thank\s+you|thanks|merci)[!.,?\s]*$/i.test(
+    clean
+  );
+}
+
+function guessLangFromTranscript(text: string, fallback: LangCode): LangCode {
+  const low = String(text || "").toLowerCase();
+  if (/\b(bonjour|bonsoir|merci|je\s+cherche|maison|appartement|investissement|combien)\b/i.test(low)) {
+    return "fr";
+  }
+  if (/\b(hello|hi\s+alejandro|looking\s+for|apartment|property|how\s+much|budget|investment|second\s+home|beachfront)\b/i.test(low)) {
+    return "en";
+  }
+  if (/[áéíóúñ¿¡]|\b(hola|busco|quiero|apartamento|propiedad|inversi[oó]n|presupuesto|b[aá]varo|cu[aá]nto|tienes|tienen)\b/i.test(low)) {
+    return "es";
+  }
+  return fallback;
+}
 
 const INSTANT_FILLER_CLIPS: Record<LangCode, Array<{ url: string; text: string }>> = {
   es: [
@@ -370,6 +400,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
 
   // Mutable refs for real-time audio loop & barge-in safety
   const sessionIdRef = useRef<string>(`alejandro-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  const hydratedRef = useRef<boolean>(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
@@ -409,6 +440,112 @@ export default function AIAssistant({ lang }: { lang: string }) {
     voiceMutedRef.current = voiceMuted;
   }, [voiceMuted]);
 
+  // Hydrate persistent 24h conversation memory from localStorage (survives close/reopen, page navigation, pauses & voice/text switches!)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(ALEJANDRO_STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        const ageMs = Date.now() - Number(saved?.savedAt || 0);
+        if (saved && ageMs >= 0 && ageMs < ALEJANDRO_STORAGE_TTL_MS && Array.isArray(saved.messages) && saved.messages.length > 0) {
+          if (typeof saved.sessionId === "string" && saved.sessionId.trim()) {
+            sessionIdRef.current = saved.sessionId.trim();
+          }
+          const restoredMsgs = saved.messages.slice(-30) as ChatMessage[];
+          setMessages(restoredMsgs);
+          messagesRef.current = restoredMsgs;
+          if (saved.profile && typeof saved.profile === "object") {
+            const p: ClientProfile = {
+              name: String(saved.profile.name || ""),
+              purpose: String(saved.profile.purpose || ""),
+              budget: String(saved.profile.budget || ""),
+              property_type: String(saved.profile.property_type || ""),
+              zone: String(saved.profile.zone || ""),
+              property_query: String(saved.profile.property_query || ""),
+              email: String(saved.profile.email || ""),
+              phone: String(saved.profile.phone || ""),
+            };
+            setProfile(p);
+            profileRef.current = p;
+          }
+          if (saved.activeLang) {
+            const rl = normLang(saved.activeLang);
+            setActiveLang(rl);
+            activeLangRef.current = rl;
+          }
+          if (typeof saved.languageConfirmed === "boolean") {
+            setLanguageConfirmed(saved.languageConfirmed);
+            languageConfirmedRef.current = saved.languageConfirmed;
+          }
+          if (saved.interactionChosen === "voice" || saved.interactionChosen === "text") {
+            setInteractionChosen(saved.interactionChosen);
+          } else if (restoredMsgs.some((m) => m.role === "user")) {
+            setInteractionChosen("text");
+          }
+          if (Array.isArray(saved.recommendedCodes)) {
+            setRecommendedCodes(saved.recommendedCodes.slice(0, 8));
+          }
+          if (saved.offMarketState && typeof saved.offMarketState === "object") {
+            setOffMarketState({
+              requested: Boolean(saved.offMarketState.requested),
+              summary: String(saved.offMarketState.summary || ""),
+            });
+          }
+          if (saved.handoffResult && saved.handoffResult.code) {
+            setHandoffResult({
+              code: String(saved.handoffResult.code),
+              message: String(saved.handoffResult.message || ""),
+            });
+          }
+          if (saved.autoCapturedCode) {
+            setAutoCapturedCode(String(saved.autoCapturedCode));
+          }
+        }
+      }
+    } catch {
+      // ignore corrupted storage or private-browsing quota limits
+    } finally {
+      hydratedRef.current = true;
+    }
+  }, []);
+
+  // Persist active conversation seamlessly whenever messages or profile evolve
+  useEffect(() => {
+    if (!hydratedRef.current || typeof window === "undefined") return;
+    if (messages.length === 0) return;
+    try {
+      window.localStorage.setItem(
+        ALEJANDRO_STORAGE_KEY,
+        JSON.stringify({
+          savedAt: Date.now(),
+          sessionId: sessionIdRef.current,
+          messages: messages.slice(-30),
+          profile,
+          activeLang,
+          languageConfirmed,
+          interactionChosen,
+          recommendedCodes,
+          offMarketState,
+          handoffResult,
+          autoCapturedCode,
+        })
+      );
+    } catch {
+      // non-blocking
+    }
+  }, [
+    activeLang,
+    autoCapturedCode,
+    handoffResult,
+    interactionChosen,
+    languageConfirmed,
+    messages,
+    offMarketState,
+    profile,
+    recommendedCodes,
+  ]);
+
   const T = UI_TEXT[activeLang];
 
   // Detect current property slug if user is viewing a property page
@@ -417,13 +554,33 @@ export default function AIAssistant({ lang }: { lang: string }) {
     return m ? decodeURIComponent(m[1]) : "";
   })();
 
-  // Unlock reusable HTMLAudioElement inside user gesture (critical for Safari & iOS autoplay!)
-  const ensureUnlockedAudioEl = useCallback((): HTMLAudioElement | null => {
+  // Unlock reusable HTMLAudioElement inside user gesture (silently unlocks Safari & iOS autoplay without making a sound!)
+  const ensureUnlockedAudioEl = useCallback((unlockSilently = false): HTMLAudioElement | null => {
     if (typeof window === "undefined") return null;
     if (!audioElRef.current) {
       const el = new Audio();
       el.setAttribute("playsinline", "true");
       audioElRef.current = el;
+    }
+    if (unlockSilently && audioElRef.current.paused) {
+      try {
+        const el = audioElRef.current;
+        el.muted = true;
+        el.src = SILENT_WAV_DATA_URI;
+        const p = el.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            el.pause();
+            el.muted = false;
+          }).catch(() => {
+            el.muted = false;
+          });
+        } else {
+          el.muted = false;
+        }
+      } catch {
+        audioElRef.current.muted = false;
+      }
     }
     return audioElRef.current;
   }, []);
@@ -745,17 +902,12 @@ export default function AIAssistant({ lang }: { lang: string }) {
       if (voiceCallActiveRef.current) setVoicePhase("thinking");
       setQuickReplies([]);
 
-      // ZERO-PAUSE HUMAN ACKNOWLEDGMENT (~30ms): immediately say "Claro, dame un momentito..."
-      // in Alejandro's exact Umbriel voice while transcribe + Gemini 4 + reply TTS run in parallel!
-      if (voiceCallActiveRef.current || voiceModeAutoRead) {
-        playInstantFiller(activeLangRef.current);
-      }
-
       const ctrl = new AbortController();
       voiceAbortRef.current = ctrl;
 
       try {
         // STEP 1: Fast Transcription (~1s via Gemini 3.5 Transcribe)
+        // We verify real speech BEFORE playing any filler so silence/noise or a simple "Hola" never plays "reviso nuestro portafolio"!
         const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
         const formData = new FormData();
         formData.append("audio", blob, `voice-turn.${ext}`);
@@ -794,6 +946,16 @@ export default function AIAssistant({ lang }: { lang: string }) {
         };
         const updatedMsgs = [...messagesRef.current, userEntry];
         setMessages(updatedMsgs);
+        messagesRef.current = updatedMsgs;
+
+        // ZERO-PAUSE SMART HUMAN FILLER: when the client asks a real question / requests property lookup
+        // (NOT a simple "Hola" / "Gracias"), immediately play Alejandro's warm Umbriel filler ("Claro, dame un momentito...")
+        // while Gemini 4 searches the catalog & prepares the answer in parallel!
+        const needsLookupFiller = !isSimpleGreetingOrAck(transcript);
+        if (needsLookupFiller && (voiceCallActiveRef.current || voiceModeAutoRead)) {
+          const fillerLang = guessLangFromTranscript(transcript, activeLangRef.current);
+          playInstantFiller(fillerLang);
+        }
 
         // STEP 2: Alejandro Live Gemini 4 Consultative Reply (~2-4s, concise spoken style via voice_mode: true)
         const wasInterrupted = interruptedPrevRef.current;
@@ -1056,11 +1218,14 @@ export default function AIAssistant({ lang }: { lang: string }) {
   }, [beginListeningTurn]);
 
   // Enter Full Hands-Free "Gemini Live"-style Voice Call Mode
+  // IMPORTANT: Alejandro NEVER speaks an uninvited greeting ("¡Hola, qué gusto escucharte!") before the client speaks!
+  // He opens the microphone silently, listens attentively, and responds coherently to how the client greets or continues the thread.
   const startLiveVoiceCall = useCallback(async () => {
     setInteractionChosen("voice");
     setVoiceModeAutoRead(true);
     setMicError("");
-    ensureUnlockedAudioEl();
+    stopSpeaking();
+    ensureUnlockedAudioEl(true);
 
     setVoiceCallActive(true);
     voiceCallActiveRef.current = true;
@@ -1074,56 +1239,9 @@ export default function AIAssistant({ lang }: { lang: string }) {
       return;
     }
 
-    // If this is the start of the conversation (and we haven't already greeted by voice), play instant Umbriel welcome!
-    const alreadyGreetedOrStarted = messagesRef.current.some(
-      (m) => m.role === "user" || m.id.startsWith("voice-greet-")
-    );
-    if (!alreadyGreetedOrStarted) {
-      const langNow = activeLangRef.current;
-      const welcomeText = GREETING_BY_LANG[langNow].voiceWelcome;
-      const vid = `voice-greet-${Date.now()}`;
-      setMessages((prev) => [
-        ...prev,
-        { id: vid, role: "assistant", content: welcomeText, lang: langNow, viaVoice: true },
-      ]);
-      setVoicePhase("speaking");
-
-      const resumeMicAfterWelcome = () => {
-        if (voiceCallActiveRef.current && !voiceMutedRef.current) {
-          beginListeningTurnRef.current?.(true);
-        }
-      };
-
-      const audio = ensureUnlockedAudioEl();
-      const instantUrl = INSTANT_WELCOME_AUDIO[langNow] || INSTANT_WELCOME_AUDIO.es;
-      if (audio && instantUrl) {
-        stopSpeaking();
-        setSpeakingMsgId(vid);
-        audio.src = instantUrl;
-        audio.onended = () => {
-          audio.onended = null;
-          audio.onerror = null;
-          setSpeakingMsgId(null);
-          resumeMicAfterWelcome();
-        };
-        audio.onerror = () => {
-          audio.onended = null;
-          audio.onerror = null;
-          setSpeakingMsgId(null);
-          // Fallback to live TTS if static welcome clip fails to load
-          speakMessage(vid, welcomeText, langNow, resumeMicAfterWelcome);
-        };
-        audio.play().catch(() => {
-          setSpeakingMsgId(null);
-          resumeMicAfterWelcome();
-        });
-      } else {
-        speakMessage(vid, welcomeText, langNow, resumeMicAfterWelcome);
-      }
-    } else {
-      beginListeningTurnRef.current?.(true);
-    }
-  }, [endVoiceCall, ensureMicStream, ensureUnlockedAudioEl, speakMessage, stopSpeaking]);
+    // Start listening immediately & quietly — let the client speak first or continue the existing conversation seamlessly!
+    beginListeningTurnRef.current?.(true);
+  }, [endVoiceCall, ensureMicStream, ensureUnlockedAudioEl, stopSpeaking]);
 
   // Tap big center orb inside Voice Call Stage: interrupt Alejandro (even during instant filler/thinking!) OR send now
   const handleVoiceOrbTap = () => {
@@ -1157,7 +1275,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
 
   // Quick single-turn mic button inside written chat mode
   const handleQuickMicToggle = async () => {
-    ensureUnlockedAudioEl();
+    ensureUnlockedAudioEl(true);
     if (quickRecording) {
       stopActiveRecorder(false);
       return;
@@ -1171,12 +1289,56 @@ export default function AIAssistant({ lang }: { lang: string }) {
     await beginListeningTurn(true);
   };
 
-  // Warm initial greeting when opened — asks Voice vs Written clearly
+  // Explicit user-initiated reset (only if the client chooses to start a brand-new conversation)
+  const resetConversation = useCallback(() => {
+    endVoiceCall();
+    const freshId = `alejandro-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    sessionIdRef.current = freshId;
+    const g = GREETING_BY_LANG[pageLang];
+    const welcome: ChatMessage[] = [{ id: "welcome-alejandro", role: "assistant", content: g.msg, lang: pageLang }];
+    setActiveLang(pageLang);
+    activeLangRef.current = pageLang;
+    setLanguageConfirmed(false);
+    languageConfirmedRef.current = false;
+    setInteractionChosen("none");
+    setMessages(welcome);
+    messagesRef.current = welcome;
+    const emptyProfile: ClientProfile = {
+      name: "",
+      purpose: "",
+      budget: "",
+      property_type: "",
+      zone: "",
+      property_query: "",
+      email: "",
+      phone: "",
+    };
+    setProfile(emptyProfile);
+    profileRef.current = emptyProfile;
+    setQuickReplies([]);
+    setOffMarketState({ requested: false, summary: "" });
+    setRecommendedCodes([]);
+    setShowHandoffForm(false);
+    setHandoffResult(null);
+    setHandoffError("");
+    setAutoCapturedCode("");
+    try {
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem(ALEJANDRO_STORAGE_KEY);
+      }
+    } catch {
+      // non-blocking
+    }
+  }, [endVoiceCall, pageLang]);
+
+  // Warm initial greeting ONLY on brand-new conversations (never overwrites restored persistent history!)
   useEffect(() => {
-    if (isOpen && messages.length === 0) {
+    if (isOpen && hydratedRef.current && messages.length === 0) {
       const g = GREETING_BY_LANG[activeLang];
       const welcomeId = "welcome-alejandro";
-      setMessages([{ id: welcomeId, role: "assistant", content: g.msg, lang: activeLang }]);
+      const initMsgs: ChatMessage[] = [{ id: welcomeId, role: "assistant", content: g.msg, lang: activeLang }];
+      setMessages(initMsgs);
+      messagesRef.current = initMsgs;
       setQuickReplies([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1206,8 +1368,9 @@ export default function AIAssistant({ lang }: { lang: string }) {
         role: "user",
         content: userMsg,
       };
-      const updatedMsgs = [...messages, nextUserEntry];
+      const updatedMsgs = [...messagesRef.current, nextUserEntry];
       setMessages(updatedMsgs);
+      messagesRef.current = updatedMsgs;
       setInput("");
       setQuickReplies([]);
       setIsThinking(true);
@@ -1219,11 +1382,11 @@ export default function AIAssistant({ lang }: { lang: string }) {
           body: JSON.stringify({
             session_id: sessionIdRef.current,
             page_lang: pageLang,
-            active_lang: activeLang,
-            language_confirmed: languageConfirmed,
+            active_lang: activeLangRef.current,
+            language_confirmed: languageConfirmedRef.current,
             interrupted_previous: wasSpeaking,
             current_property_slug: currentPropertySlug,
-            profile,
+            profile: profileRef.current,
             messages: updatedMsgs.map((m) => ({ role: m.role, content: m.content })),
           }),
         });
@@ -1560,6 +1723,26 @@ export default function AIAssistant({ lang }: { lang: string }) {
                   <span>{voiceCallActive ? T.inCallBadge : T.voiceBtn}</span>
                 </button>
 
+                {/* Discreet Reset button only when an ongoing conversation already exists */}
+                {messages.some((m) => m.role === "user") && (
+                  <button
+                    type="button"
+                    data-alejandro-reset-btn="true"
+                    onClick={resetConversation}
+                    className="w-8 h-8 rounded-lg bg-black/50 border border-white/15 text-gray-400 hover:text-luxury-gold flex items-center justify-center cursor-pointer transition"
+                    title={
+                      activeLang === "en"
+                        ? "Start a new conversation"
+                        : activeLang === "fr"
+                        ? "Nouvelle conversation"
+                        : "Iniciar nueva conversación"
+                    }
+                    aria-label="Nueva conversación"
+                  >
+                    <FaRedo className="text-[11px]" />
+                  </button>
+                )}
+
                 {/* Close */}
                 <button
                   type="button"
@@ -1741,6 +1924,18 @@ export default function AIAssistant({ lang }: { lang: string }) {
 
                 {/* Live Subtitles & Latest Property Cards During Voice Call */}
                 <div className="w-full space-y-2.5 pt-1">
+                  {!lastUserMsg && !fillerCaption && (
+                    <div
+                      data-alejandro-voice-ready-prompt="true"
+                      className="rounded-xl bg-[#1a1c22] border border-luxury-gold/25 px-3.5 py-2.5 text-xs text-gray-200 leading-relaxed text-center"
+                    >
+                      {activeLang === "en"
+                        ? "I'm listening. Say hello or tell me directly what property you're looking for in Punta Cana."
+                        : activeLang === "fr"
+                        ? "Je vous écoute. Dites bonjour ou expliquez-moi directement le bien que vous recherchez à Punta Cana."
+                        : "Estoy aquí escuchándote. Salúdame o cuéntame directamente qué propiedad buscas en Punta Cana."}
+                    </div>
+                  )}
                   {lastUserMsg && (
                     <div className="rounded-xl bg-luxury-gold/15 border border-luxury-gold/30 px-3 py-2 text-xs text-amber-100">
                       <span className="text-[10px] uppercase tracking-wider text-luxury-gold font-bold block mb-0.5">
@@ -1763,7 +1958,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
                       </div>
                     </div>
                   )}
-                  {!fillerCaption && lastAssistantMsg && (
+                  {!fillerCaption && lastAssistantMsg && lastAssistantMsg.id !== "welcome-alejandro" && (
                     <div className="rounded-xl bg-[#1a1c22] border border-white/10 px-3 py-2.5 text-xs text-gray-100 leading-relaxed">
                       <span className="text-[10px] uppercase tracking-wider text-emerald-300 font-bold block mb-0.5">
                         Alejandro
