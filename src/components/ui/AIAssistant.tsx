@@ -11,11 +11,14 @@ import {
   FaVolumeUp,
   FaVolumeMute,
   FaMicrophone,
+  FaMicrophoneSlash,
   FaStop,
   FaFilePdf,
   FaExternalLinkAlt,
   FaWhatsapp,
   FaSlidersH,
+  FaKeyboard,
+  FaPhoneSlash,
 } from "react-icons/fa";
 import { useOfficialWhatsApp } from "@/components/layout/SiteConfigContext";
 
@@ -52,6 +55,7 @@ interface ChatMessage {
   catalogFilter?: CatalogFilterAction | null;
   offMarketRequested?: boolean;
   askLanguageSwitch?: boolean;
+  viaVoice?: boolean;
 }
 
 interface ClientProfile {
@@ -66,27 +70,103 @@ interface ClientProfile {
 }
 
 type LangCode = "es" | "en" | "fr";
+type VoicePhase = "idle" | "connecting" | "listening" | "thinking" | "speaking";
 
 function normLang(raw: string | undefined): LangCode {
   const s = String(raw || "es").toLowerCase().slice(0, 2);
   return s === "en" || s === "fr" ? s : "es";
 }
 
-const GREETING_BY_LANG: Record<LangCode, { msg: string; qrs: string[]; bubbleHint: string }> = {
+function pickSupportedRecorderMime(): string {
+  if (typeof window === "undefined" || typeof MediaRecorder === "undefined") return "";
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4;codecs=mp4a.40.2",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+    "audio/ogg",
+  ];
+  for (const m of candidates) {
+    try {
+      if (MediaRecorder.isTypeSupported(m)) return m;
+    } catch {
+      // continue
+    }
+  }
+  return "";
+}
+
+const INSTANT_WELCOME_AUDIO: Record<LangCode, string> = {
+  es: "/audio/alejandro/es_welcome.m4a",
+  en: "/audio/alejandro/en_welcome.m4a",
+  fr: "/audio/alejandro/fr_welcome.m4a",
+};
+
+const INSTANT_FILLER_CLIPS: Record<LangCode, Array<{ url: string; text: string }>> = {
+  es: [
+    { url: "/audio/alejandro/es_filler_1.m4a", text: "Claro, dame un momentito mientras reviso nuestro portafolio..." },
+    { url: "/audio/alejandro/es_filler_2.m4a", text: "Perfecto, déjame verificar las mejores opciones para ti..." },
+    { url: "/audio/alejandro/es_filler_3.m4a", text: "Con mucho gusto, dame un segundo para consultarte eso ahora mismo..." },
+    { url: "/audio/alejandro/es_filler_4.m4a", text: "Entendido, ya mismo te reviso esa información..." },
+  ],
+  en: [
+    { url: "/audio/alejandro/en_filler_1.m4a", text: "Sure, give me just a moment while I check our portfolio for you..." },
+    { url: "/audio/alejandro/en_filler_2.m4a", text: "Of course, let me pull up the best options right now..." },
+    { url: "/audio/alejandro/en_filler_3.m4a", text: "Got it, just one second while I look into that for you..." },
+  ],
+  fr: [
+    { url: "/audio/alejandro/fr_filler_1.m4a", text: "Bien sûr, donnez-moi un petit instant pendant que je vérifie notre portefeuille..." },
+    { url: "/audio/alejandro/fr_filler_2.m4a", text: "Avec plaisir, je consulte les meilleures options pour vous tout de suite..." },
+    { url: "/audio/alejandro/fr_filler_3.m4a", text: "Très bien, une petite seconde, je vérifie cela immédiatement..." },
+  ],
+};
+
+const GREETING_BY_LANG: Record<
+  LangCode,
+  {
+    msg: string;
+    voiceWelcome: string;
+    qrs: string[];
+    bubbleHint: string;
+    chooseVoiceTitle: string;
+    chooseVoiceSub: string;
+    chooseTextTitle: string;
+    chooseTextSub: string;
+  }
+> = {
   es: {
-    msg: "¡Hola! Qué gusto saludarte. Soy Alejandro, tu asesor privado en Punta Cana Investments. ¿Cómo te llamas?",
+    msg: "¡Hola! Qué gusto saludarte. Soy Alejandro, tu asesor privado en Punta Cana Investments.\n\n¿Cómo prefieres conversar conmigo hoy: hablando por voz en tiempo real o por escrito?",
+    voiceWelcome:
+      "¡Hola, qué gusto escucharte! Soy Alejandro de Punta Cana Investments. Cuéntame, ¿cómo te llamas y qué propiedad te gustaría explorar hoy?",
     qrs: ["Ver propiedades en Punta Cana", "Busco invertir", "Busco segunda vivienda"],
-    bubbleHint: "Hola, soy Alejandro · ¿Te ayudo?",
+    bubbleHint: "Hola, soy Alejandro · ¿Hablamos?",
+    chooseVoiceTitle: "Hablar por Voz en Vivo",
+    chooseVoiceSub: "Habla natural como en una llamada · Alejandro te responde con voz",
+    chooseTextTitle: "Conversar por Escrito",
+    chooseTextSub: "Chat interactivo con fotos, filtros y Brochures PDF",
   },
   en: {
-    msg: "Hello! Great to meet you. I'm Alejandro, your private advisor at Punta Cana Investments. What's your name?",
+    msg: "Hello! Great to meet you. I'm Alejandro, your private advisor at Punta Cana Investments.\n\nHow would you prefer to talk today: live by voice or by text?",
+    voiceWelcome:
+      "Hello, wonderful to hear you! I'm Alejandro at Punta Cana Investments. Tell me, what's your name and what kind of property are you exploring today?",
     qrs: ["Explore Punta Cana properties", "Looking to invest", "Looking for a second home"],
-    bubbleHint: "Hi, I'm Alejandro · Need help?",
+    bubbleHint: "Hi, I'm Alejandro · Let's talk!",
+    chooseVoiceTitle: "Talk Live by Voice",
+    chooseVoiceSub: "Speak naturally like a live call · Alejandro replies out loud",
+    chooseTextTitle: "Chat by Text",
+    chooseTextSub: "Interactive chat with photos, filters & PDF Brochures",
   },
   fr: {
-    msg: "Bonjour ! Ravi de vous accueillir. Je suis Alejandro, votre conseiller privé chez Punta Cana Investments. Comment vous appelez-vous ?",
+    msg: "Bonjour ! Ravi de vous accueillir. Je suis Alejandro, votre conseiller privé chez Punta Cana Investments.\n\nComment préférez-vous échanger aujourd'hui : en direct par la voix ou par écrit ?",
+    voiceWelcome:
+      "Bonjour, ravi de vous entendre ! Je suis Alejandro de Punta Cana Investments. Comment vous appelez-vous et quel type de propriété recherchez-vous ?",
     qrs: ["Voir les propriétés", "Je cherche à investir", "Résidence secondaire"],
     bubbleHint: "Bonjour, je suis Alejandro",
+    chooseVoiceTitle: "Parler en Direct par la Voix",
+    chooseVoiceSub: "Parlez naturellement comme un appel · Alejandro vous répond",
+    chooseTextTitle: "Discuter par Écrit",
+    chooseTextSub: "Chat interactif avec photos, filtres et Brochures PDF",
   },
 };
 
@@ -98,8 +178,9 @@ const UI_TEXT: Record<
     thinking: string;
     speaking: string;
     listening: string;
-    voiceOn: string;
-    voiceOff: string;
+    connecting: string;
+    voiceBtn: string;
+    inCallBadge: string;
     listenBtn: string;
     stopBtn: string;
     placeholder: string;
@@ -113,20 +194,32 @@ const UI_TEXT: Record<
     viewListing: string;
     brochurePdf: string;
     langSwitchPrompt: string;
+    voiceStageListening: string;
+    voiceStageSpeaking: string;
+    voiceStageThinking: string;
+    voiceSendNow: string;
+    voiceInterrupt: string;
+    voiceSwitchToText: string;
+    voiceMute: string;
+    voiceUnmute: string;
+    voiceHint: string;
+    micDenied: string;
+    micUnsupported: string;
   }
 > = {
   es: {
     roleTitle: "Asesor Privado · Punta Cana Investments",
     online: "En línea ahora",
-    thinking: "Escribiendo...",
+    thinking: "Pensando...",
     speaking: "Hablando (Voz Umbriel)...",
     listening: "Escuchándote...",
-    voiceOn: "Voz Umbriel: Activa",
-    voiceOff: "Activar voz Umbriel",
+    connecting: "Activando micrófono...",
+    voiceBtn: "Hablar",
+    inCallBadge: "En voz",
     listenBtn: "Escuchar",
     stopBtn: "Detener",
-    placeholder: "Escríbeme o toca el micrófono...",
-    advisorBtn: "Recibir Brochures / Asesor",
+    placeholder: "Escribe aquí o toca el micrófono dorado...",
+    advisorBtn: "Brochures / Asesor",
     formTitle: "Conecta con un Asesor y recibe tus Brochures VIP",
     formSub: "Ya prellenamos lo que conversamos para hacértelo súper fácil:",
     purposePlaceholder: "Objetivo (Inversión, Segunda vivienda, Ambos...)",
@@ -136,19 +229,33 @@ const UI_TEXT: Record<
     viewListing: "Ver ficha",
     brochurePdf: "Brochure PDF",
     langSwitchPrompt: "Elige el idioma en el que prefieres conversar:",
+    voiceStageListening: "Te escucho — habla natural...",
+    voiceStageSpeaking: "Alejandro hablando (Voz Umbriel)...",
+    voiceStageThinking: "Alejandro analizando tu consulta...",
+    voiceSendNow: "Listo · Enviar",
+    voiceInterrupt: "Hablar / Interrumpir",
+    voiceSwitchToText: "Pasar a escrito",
+    voiceMute: "Silenciar",
+    voiceUnmute: "Activar mic",
+    voiceHint: "Habla con naturalidad; al hacer una breve pausa Alejandro te responderá en vivo.",
+    micDenied:
+      "No pudimos acceder al micrófono. Permite el permiso del micrófono en la barra de tu navegador (icono del candado/micrófono) o continúa por escrito.",
+    micUnsupported:
+      "Tu navegador actual no soporta grabación de micrófono. Puedes conversar por escrito con Alejandro y escuchar sus respuestas.",
   },
   en: {
     roleTitle: "Private Advisor · Punta Cana Investments",
     online: "Online now",
-    thinking: "Typing...",
+    thinking: "Thinking...",
     speaking: "Speaking (Umbriel Voice)...",
     listening: "Listening...",
-    voiceOn: "Umbriel Voice: On",
-    voiceOff: "Enable Umbriel voice",
+    connecting: "Enabling microphone...",
+    voiceBtn: "Talk Live",
+    inCallBadge: "Live Voice",
     listenBtn: "Listen",
     stopBtn: "Stop",
-    placeholder: "Type your message or tap the mic...",
-    advisorBtn: "Get Brochures / Advisor",
+    placeholder: "Type here or tap the gold microphone...",
+    advisorBtn: "Brochures / Advisor",
     formTitle: "Connect with an Advisor & get your VIP Brochures",
     formSub: "We pre-filled your conversation details so it takes just 5 seconds:",
     purposePlaceholder: "Goal (Investment, Second Home, Both...)",
@@ -158,19 +265,33 @@ const UI_TEXT: Record<
     viewListing: "View listing",
     brochurePdf: "PDF Brochure",
     langSwitchPrompt: "Choose your preferred language:",
+    voiceStageListening: "Listening — speak naturally...",
+    voiceStageSpeaking: "Alejandro speaking (Umbriel Voice)...",
+    voiceStageThinking: "Alejandro thinking...",
+    voiceSendNow: "Done · Send",
+    voiceInterrupt: "Speak / Interrupt",
+    voiceSwitchToText: "Switch to text",
+    voiceMute: "Mute",
+    voiceUnmute: "Unmute",
+    voiceHint: "Speak naturally; pause briefly when finished and Alejandro will answer out loud.",
+    micDenied:
+      "Microphone access was blocked. Allow the microphone in your browser address bar or continue by text below.",
+    micUnsupported:
+      "Your current browser does not support microphone recording. You can still chat by text and listen to Alejandro.",
   },
   fr: {
     roleTitle: "Conseiller Privé · Punta Cana Investments",
     online: "En ligne maintenant",
-    thinking: "Écrit...",
+    thinking: "Réfléchit...",
     speaking: "Parle (Voix Umbriel)...",
     listening: "À l'écoute...",
-    voiceOn: "Voix Umbriel : Active",
-    voiceOff: "Activer la voix Umbriel",
+    connecting: "Activation du micro...",
+    voiceBtn: "Parler",
+    inCallBadge: "En vocal",
     listenBtn: "Écouter",
     stopBtn: "Arrêter",
-    placeholder: "Écrivez ou appuyez sur le micro...",
-    advisorBtn: "Recevoir Brochures / Conseiller",
+    placeholder: "Écrivez ici ou touchez le micro doré...",
+    advisorBtn: "Brochures / Conseiller",
     formTitle: "Parlez à un Conseiller et recevez vos Brochures VIP",
     formSub: "Nous avons pré-rempli vos préférences pour plus de simplicité :",
     purposePlaceholder: "Objectif (Investissement, Résidence, Les deux...)",
@@ -180,6 +301,19 @@ const UI_TEXT: Record<
     viewListing: "Voir la fiche",
     brochurePdf: "Brochure PDF",
     langSwitchPrompt: "Choisissez votre langue préférée :",
+    voiceStageListening: "Je vous écoute — parlez naturellement...",
+    voiceStageSpeaking: "Alejandro parle (Voix Umbriel)...",
+    voiceStageThinking: "Alejandro analyse votre demande...",
+    voiceSendNow: "Terminé · Envoyer",
+    voiceInterrupt: "Parler / Interrompre",
+    voiceSwitchToText: "Passer par écrit",
+    voiceMute: "Couper micro",
+    voiceUnmute: "Activer micro",
+    voiceHint: "Parlez naturellement ; marquez une courte pause et Alejandro vous répondra à voix haute.",
+    micDenied:
+      "L'accès au microphone a été refusé. Autorisez le micro dans votre navigateur ou continuez par écrit.",
+    micUnsupported:
+      "Votre navigateur ne prend pas en charge l'enregistrement micro. Continuez par écrit ci-dessous.",
   },
 };
 
@@ -193,18 +327,24 @@ export default function AIAssistant({ lang }: { lang: string }) {
   const [showBubbleHint, setShowBubbleHint] = useState(true);
   const [activeLang, setActiveLang] = useState<LangCode>(pageLang);
   const [languageConfirmed, setLanguageConfirmed] = useState(false);
+  const [interactionChosen, setInteractionChosen] = useState<"none" | "voice" | "text">("none");
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [quickReplies, setQuickReplies] = useState<string[]>([]);
   const [input, setInput] = useState("");
   const [isThinking, setIsThinking] = useState(false);
 
-  // Voice & Barge-In state (Umbriel)
-  const [voiceModeEnabled, setVoiceModeEnabled] = useState(false);
+  // Voice Call Mode & Universal MediaRecorder + VAD state
+  const [voiceCallActive, setVoiceCallActive] = useState(false);
+  const [voicePhase, setVoicePhase] = useState<VoicePhase>("idle");
+  const [voiceMuted, setVoiceMuted] = useState(false);
+  const [micLevel, setMicLevel] = useState(0); // 0..1 live audio energy for animated rings
+  const [micError, setMicError] = useState("");
+  const [voiceModeAutoRead, setVoiceModeAutoRead] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [loadingAudioMsgId, setLoadingAudioMsgId] = useState<string | null>(null);
-  const [isListening, setIsListening] = useState(false);
-  const [micSupported, setMicSupported] = useState(false);
+  const [quickRecording, setQuickRecording] = useState(false);
+  const [fillerCaption, setFillerCaption] = useState("");
 
   // Lead Capture / Handoff & Off-Market state
   const [profile, setProfile] = useState<ClientProfile>({
@@ -228,11 +368,48 @@ export default function AIAssistant({ lang }: { lang: string }) {
   const [handoffError, setHandoffError] = useState("");
   const [autoCapturedCode, setAutoCapturedCode] = useState("");
 
+  // Mutable refs for real-time audio loop & barge-in safety
   const sessionIdRef = useRef<string>(`alejandro-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
-  const recognitionRef = useRef<any>(null);
+  const voiceAbortRef = useRef<AbortController | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const vadTimerRef = useRef<number | null>(null);
+  const recorderMimeRef = useRef<string>("");
+  const voiceCallActiveRef = useRef<boolean>(false);
+  const voiceMutedRef = useRef<boolean>(false);
+  const discardNextRecordingRef = useRef<boolean>(false);
+  const interruptedPrevRef = useRef<boolean>(false);
+  const fillerIndexRef = useRef<number>(0);
+  const fillerPlayingRef = useRef<boolean>(false);
+  const pendingReplyFnRef = useRef<(() => void) | null>(null);
+
+  // Latest state refs so async MediaRecorder.onstop callbacks never read stale closures
+  const messagesRef = useRef<ChatMessage[]>(messages);
+  const profileRef = useRef<ClientProfile>(profile);
+  const activeLangRef = useRef<LangCode>(activeLang);
+  const languageConfirmedRef = useRef<boolean>(languageConfirmed);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
+  useEffect(() => {
+    activeLangRef.current = activeLang;
+  }, [activeLang]);
+  useEffect(() => {
+    languageConfirmedRef.current = languageConfirmed;
+  }, [languageConfirmed]);
+  useEffect(() => {
+    voiceMutedRef.current = voiceMuted;
+  }, [voiceMuted]);
 
   const T = UI_TEXT[activeLang];
 
@@ -242,61 +419,230 @@ export default function AIAssistant({ lang }: { lang: string }) {
     return m ? decodeURIComponent(m[1]) : "";
   })();
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      setMicSupported(Boolean(SR));
+  // Unlock reusable HTMLAudioElement inside user gesture (critical for Safari & iOS autoplay!)
+  const ensureUnlockedAudioEl = useCallback((): HTMLAudioElement | null => {
+    if (typeof window === "undefined") return null;
+    if (!audioElRef.current) {
+      const el = new Audio();
+      el.setAttribute("playsinline", "true");
+      audioElRef.current = el;
     }
+    return audioElRef.current;
   }, []);
 
-  // Immediate Barge-In: Alejandro ALWAYS stops speaking immediately when user interacts
+  const clearVadTimer = useCallback(() => {
+    if (vadTimerRef.current !== null) {
+      window.clearInterval(vadTimerRef.current);
+      vadTimerRef.current = null;
+    }
+    setMicLevel(0);
+  }, []);
+
+  // Immediate Barge-In: Alejandro ALWAYS stops speaking (including any instant filler or queued reply)
   const stopSpeaking = useCallback(() => {
+    fillerPlayingRef.current = false;
+    pendingReplyFnRef.current = null;
+    setFillerCaption("");
     if (ttsAbortRef.current) {
       ttsAbortRef.current.abort();
       ttsAbortRef.current = null;
     }
-    if (audioRef.current) {
+    if (audioElRef.current) {
       try {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
+        audioElRef.current.onended = null;
+        audioElRef.current.onerror = null;
+        audioElRef.current.pause();
+        audioElRef.current.currentTime = 0;
       } catch {
         // non-blocking
       }
-      audioRef.current = null;
     }
     setSpeakingMsgId(null);
     setLoadingAudioMsgId(null);
   }, []);
 
-  const stopListening = useCallback(() => {
-    if (recognitionRef.current) {
+  const stopActiveRecorder = useCallback(
+    (discard: boolean) => {
+      clearVadTimer();
+      discardNextRecordingRef.current = discard;
+      const rec = mediaRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {
+          // non-blocking
+        }
+      }
+      mediaRecorderRef.current = null;
+      setQuickRecording(false);
+    },
+    [clearVadTimer]
+  );
+
+  const releaseMicrophoneStream = useCallback(() => {
+    stopActiveRecorder(true);
+    if (voiceAbortRef.current) {
+      voiceAbortRef.current.abort();
+      voiceAbortRef.current = null;
+    }
+    if (mediaStreamRef.current) {
       try {
-        recognitionRef.current.stop();
+        mediaStreamRef.current.getTracks().forEach((t) => t.stop());
       } catch {
         // non-blocking
       }
-      recognitionRef.current = null;
+      mediaStreamRef.current = null;
     }
-    setIsListening(false);
-  }, []);
+    if (audioCtxRef.current) {
+      try {
+        audioCtxRef.current.close();
+      } catch {
+        // non-blocking
+      }
+      audioCtxRef.current = null;
+    }
+    analyserRef.current = null;
+  }, [stopActiveRecorder]);
+
+  const endVoiceCall = useCallback(() => {
+    voiceCallActiveRef.current = false;
+    setVoiceCallActive(false);
+    setVoicePhase("idle");
+    setVoiceMuted(false);
+    voiceMutedRef.current = false;
+    stopSpeaking();
+    releaseMicrophoneStream();
+  }, [releaseMicrophoneStream, stopSpeaking]);
 
   useEffect(() => {
     return () => {
+      voiceCallActiveRef.current = false;
       stopSpeaking();
-      stopListening();
+      releaseMicrophoneStream();
     };
-  }, [stopSpeaking, stopListening]);
+  }, [releaseMicrophoneStream, stopSpeaking]);
 
-  // Play Alejandro's natural `Umbriel` voice reply
-  const speakMessage = useCallback(
-    async (msgId: string, text: string, msgLang: LangCode) => {
-      // Toggle off if already playing this message
-      if (speakingMsgId === msgId || loadingAudioMsgId === msgId) {
-        stopSpeaking();
+  // Play base64 WAV audio through the unlocked audio element
+  const playBase64Audio = useCallback(
+    (audioBase64: string, mimeType: string, msgId: string, onFinished?: () => void) => {
+      const audio = ensureUnlockedAudioEl();
+      if (!audio || !audioBase64) {
+        onFinished?.();
         return;
       }
       stopSpeaking();
-      stopListening();
+      const mime = mimeType || "audio/wav";
+      audio.src = `data:${mime};base64,${audioBase64}`;
+      setSpeakingMsgId(msgId);
+      if (voiceCallActiveRef.current) setVoicePhase("speaking");
+
+      const finish = () => {
+        audio.onended = null;
+        audio.onerror = null;
+        setSpeakingMsgId(null);
+        onFinished?.();
+      };
+      audio.onended = finish;
+      audio.onerror = finish;
+      audio.play().catch(() => {
+        finish();
+      });
+    },
+    [ensureUnlockedAudioEl, stopSpeaking]
+  );
+
+  // Instant zero-latency conversational filler ("Claro, dame un momentito...") in Alejandro's exact Umbriel voice!
+  const playInstantFiller = useCallback(
+    (langCode: LangCode) => {
+      const audio = ensureUnlockedAudioEl();
+      const clips = INSTANT_FILLER_CLIPS[langCode] || INSTANT_FILLER_CLIPS.es;
+      if (!audio || !clips || clips.length === 0) return;
+      const clip = clips[fillerIndexRef.current % clips.length];
+      fillerIndexRef.current += 1;
+
+      stopSpeaking();
+      fillerPlayingRef.current = true;
+      setFillerCaption(clip.text);
+      audio.src = clip.url;
+
+      const finishFiller = () => {
+        audio.onended = null;
+        audio.onerror = null;
+        fillerPlayingRef.current = false;
+        setFillerCaption("");
+        const queued = pendingReplyFnRef.current;
+        pendingReplyFnRef.current = null;
+        if (queued) {
+          queued();
+        }
+      };
+      audio.onended = finishFiller;
+      audio.onerror = finishFiller;
+      audio.play().catch(() => {
+        finishFiller();
+      });
+    },
+    [ensureUnlockedAudioEl, stopSpeaking]
+  );
+
+  // Synthesize Alejandro's real reply in parallel while any instant filler finishes, then play seamlessly with zero overlap!
+  const fetchAndQueueReplySpeech = useCallback(
+    async (msgId: string, text: string, msgLang: LangCode, onFinished?: () => void) => {
+      ensureUnlockedAudioEl();
+      if (ttsAbortRef.current) {
+        ttsAbortRef.current.abort();
+      }
+      const ctrl = new AbortController();
+      ttsAbortRef.current = ctrl;
+      setLoadingAudioMsgId(msgId);
+
+      try {
+        const res = await fetch("/api/alejandro/speak", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, lang: msgLang }),
+          signal: ctrl.signal,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (ctrl.signal.aborted) return;
+        setLoadingAudioMsgId(null);
+
+        const playNowOrQueue = () => {
+          if (ctrl.signal.aborted) return;
+          if (!res.ok || !data?.audio_base64) {
+            onFinished?.();
+            return;
+          }
+          playBase64Audio(data.audio_base64, data.mime_type || "audio/wav", msgId, onFinished);
+        };
+
+        if (fillerPlayingRef.current) {
+          pendingReplyFnRef.current = playNowOrQueue;
+        } else {
+          playNowOrQueue();
+        }
+      } catch {
+        setLoadingAudioMsgId(null);
+        if (!fillerPlayingRef.current) {
+          onFinished?.();
+        } else {
+          pendingReplyFnRef.current = () => onFinished?.();
+        }
+      }
+    },
+    [ensureUnlockedAudioEl, playBase64Audio]
+  );
+
+  // Play Alejandro's natural `Umbriel` voice for any text message
+  const speakMessage = useCallback(
+    async (msgId: string, text: string, msgLang: LangCode, onFinished?: () => void) => {
+      if (speakingMsgId === msgId || loadingAudioMsgId === msgId) {
+        stopSpeaking();
+        onFinished?.();
+        return;
+      }
+      stopSpeaking();
+      ensureUnlockedAudioEl();
 
       const ctrl = new AbortController();
       ttsAbortRef.current = ctrl;
@@ -311,49 +657,518 @@ export default function AIAssistant({ lang }: { lang: string }) {
         });
         const data = await res.json().catch(() => ({}));
         if (ctrl.signal.aborted) return;
+        setLoadingAudioMsgId(null);
         if (!res.ok || !data?.audio_base64) {
-          setLoadingAudioMsgId(null);
+          onFinished?.();
           return;
         }
-        const mime = data.mime_type || "audio/wav";
-        const audio = new Audio(`data:${mime};base64,${data.audio_base64}`);
-        audioRef.current = audio;
-        setLoadingAudioMsgId(null);
-        setSpeakingMsgId(msgId);
-
-        audio.onended = () => {
-          if (audioRef.current === audio) {
-            audioRef.current = null;
-            setSpeakingMsgId(null);
-          }
-        };
-        audio.onerror = () => {
-          if (audioRef.current === audio) {
-            audioRef.current = null;
-            setSpeakingMsgId(null);
-          }
-        };
-        await audio.play().catch(() => {
-          setSpeakingMsgId(null);
-        });
+        playBase64Audio(data.audio_base64, data.mime_type || "audio/wav", msgId, onFinished);
       } catch {
         setLoadingAudioMsgId(null);
         setSpeakingMsgId(null);
+        onFinished?.();
       }
     },
-    [loadingAudioMsgId, speakingMsgId, stopListening, stopSpeaking]
+    [ensureUnlockedAudioEl, loadingAudioMsgId, playBase64Audio, speakingMsgId, stopSpeaking]
   );
 
-  // Warm initial greeting when opened
+  // Acquire universal browser microphone stream + Web Audio analyser (works on Chrome, Safari, iOS, Firefox, Edge!)
+  const ensureMicStream = useCallback(async (): Promise<MediaStream | null> => {
+    setMicError("");
+    if (
+      typeof window === "undefined" ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setMicError(UI_TEXT[activeLangRef.current].micUnsupported);
+      return null;
+    }
+    if (mediaStreamRef.current && mediaStreamRef.current.active) {
+      return mediaStreamRef.current;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      mediaStreamRef.current = stream;
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          if (ctx.state === "suspended") {
+            await ctx.resume().catch(() => {});
+          }
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          analyser.smoothingTimeConstant = 0.75;
+          src.connect(analyser);
+          audioCtxRef.current = ctx;
+          analyserRef.current = analyser;
+        }
+      } catch {
+        // Non-blocking: recorder still works even without AnalyserNode VAD
+      }
+      return stream;
+    } catch {
+      setMicError(UI_TEXT[activeLangRef.current].micDenied);
+      return null;
+    }
+  }, []);
+
+  // Forward ref to allow hands-free continuous loop
+  const beginListeningTurnRef = useRef<((autoVad: boolean) => Promise<void>) | null>(null);
+
+  // Progressive 3-step real-time voice turn:
+  // 1) /api/alejandro/transcribe (~1s -> instant "Tú dijiste" caption!)
+  // 2) /api/alejandro/chat (~2-3s -> instant Alejandro reply + property cards + page filter!)
+  // 3) /api/alejandro/speak (~2s -> Umbriel voice playback + hands-free next turn!)
+  const submitRecordedVoiceBlob = useCallback(
+    async (blob: Blob, continueHandsFreeLoop: boolean) => {
+      if (!blob || blob.size < 650) {
+        if (continueHandsFreeLoop && voiceCallActiveRef.current && !voiceMutedRef.current) {
+          setTimeout(() => beginListeningTurnRef.current?.(true), 250);
+        } else {
+          setVoicePhase("idle");
+        }
+        return;
+      }
+
+      setIsThinking(true);
+      if (voiceCallActiveRef.current) setVoicePhase("thinking");
+      setQuickReplies([]);
+
+      // ZERO-PAUSE HUMAN ACKNOWLEDGMENT (~30ms): immediately say "Claro, dame un momentito..."
+      // in Alejandro's exact Umbriel voice while transcribe + Gemini 4 + reply TTS run in parallel!
+      if (voiceCallActiveRef.current || voiceModeAutoRead) {
+        playInstantFiller(activeLangRef.current);
+      }
+
+      const ctrl = new AbortController();
+      voiceAbortRef.current = ctrl;
+
+      try {
+        // STEP 1: Fast Transcription (~1s via Gemini 3.5 Transcribe)
+        const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+        const formData = new FormData();
+        formData.append("audio", blob, `voice-turn.${ext}`);
+
+        const trRes = await fetch("/api/alejandro/transcribe", {
+          method: "POST",
+          body: formData,
+          signal: ctrl.signal,
+        });
+        const trData = await trRes.json().catch(() => ({}));
+        if (ctrl.signal.aborted) return;
+
+        if (!trRes.ok) {
+          throw new Error(trData?.error || "No pudimos escuchar con claridad. Intenta de nuevo.");
+        }
+
+        const transcript = String(trData?.transcript || "").trim();
+        const cleanAlnum = transcript.replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñÀ-ÿ]+/g, "");
+        if (trData?.empty_speech || cleanAlnum.length < 2) {
+          stopSpeaking();
+          setIsThinking(false);
+          if (continueHandsFreeLoop && voiceCallActiveRef.current && !voiceMutedRef.current) {
+            setTimeout(() => beginListeningTurnRef.current?.(true), 250);
+          } else {
+            setVoicePhase("idle");
+          }
+          return;
+        }
+
+        // Immediately show what the user said on screen!
+        const userEntry: ChatMessage = {
+          id: `uv-${Date.now()}`,
+          role: "user",
+          content: transcript,
+          viaVoice: true,
+        };
+        const updatedMsgs = [...messagesRef.current, userEntry];
+        setMessages(updatedMsgs);
+
+        // STEP 2: Alejandro Live Gemini 4 Consultative Reply (~2-4s, concise spoken style via voice_mode: true)
+        const wasInterrupted = interruptedPrevRef.current;
+        interruptedPrevRef.current = false;
+
+        const chatRes = await fetch("/api/alejandro/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session_id: sessionIdRef.current,
+            page_lang: pageLang,
+            active_lang: activeLangRef.current,
+            language_confirmed: languageConfirmedRef.current,
+            interrupted_previous: wasInterrupted,
+            voice_mode: true,
+            current_property_slug: currentPropertySlug,
+            profile: profileRef.current,
+            messages: updatedMsgs.map((m) => ({ role: m.role, content: m.content })),
+          }),
+          signal: ctrl.signal,
+        });
+        const data = await chatRes.json().catch(() => ({}));
+        if (ctrl.signal.aborted) return;
+
+        if (!chatRes.ok || !data?.reply) {
+          throw new Error(data?.error || "No pudimos recibir respuesta de Alejandro.");
+        }
+
+        const replyLang = normLang(data.detected_language || activeLangRef.current);
+        setActiveLang(replyLang);
+
+        if (data.profile && typeof data.profile === "object") {
+          setProfile((prev) => ({
+            name: data.profile.name || prev.name,
+            purpose: data.profile.purpose || prev.purpose,
+            budget: data.profile.budget || prev.budget,
+            property_type: data.profile.property_type || prev.property_type,
+            zone: data.profile.zone || prev.zone,
+            property_query: data.profile.property_query || prev.property_query,
+            email: data.profile.email || prev.email,
+            phone: data.profile.phone || prev.phone,
+          }));
+        }
+
+        if (data.off_market_requested) {
+          setOffMarketState((prev) => ({
+            requested: true,
+            summary: String(data.off_market_summary || prev.summary || ""),
+          }));
+        }
+
+        const recList: RecommendedProperty[] = Array.isArray(data.recommended_properties)
+          ? data.recommended_properties
+          : [];
+        if (recList.length > 0) {
+          setRecommendedCodes((prev) => {
+            const next = [...prev];
+            for (const p of recList) {
+              if (p.code && !next.includes(p.code)) next.push(p.code);
+            }
+            return next.slice(0, 8);
+          });
+        }
+
+        if (data.auto_captured_code) {
+          setAutoCapturedCode(String(data.auto_captured_code));
+        }
+
+        const assistantMsgId = `av-${Date.now() + 1}`;
+        const assistantEntry: ChatMessage = {
+          id: assistantMsgId,
+          role: "assistant",
+          content: String(data.reply || ""),
+          lang: replyLang,
+          properties: recList,
+          catalogFilter:
+            data.catalog_filter_action && typeof data.catalog_filter_action === "object"
+              ? (data.catalog_filter_action as CatalogFilterAction)
+              : null,
+          offMarketRequested: Boolean(data.off_market_requested),
+          askLanguageSwitch: Boolean(data.ask_language_switch),
+          viaVoice: true,
+        };
+
+        setMessages((prev) => [...prev, assistantEntry]);
+        setQuickReplies(Array.isArray(data.quick_replies) ? data.quick_replies : []);
+        if (data.show_lead_card && !handoffResult) {
+          setShowHandoffForm(true);
+        }
+
+        setIsThinking(false);
+
+        // STEP 3: Synthesize & queue Alejandro's real reply seamlessly right after the instant filler!
+        const afterSpeak = () => {
+          if (continueHandsFreeLoop && voiceCallActiveRef.current && !voiceMutedRef.current) {
+            setTimeout(() => beginListeningTurnRef.current?.(true), 280);
+          } else {
+            setVoicePhase("idle");
+          }
+        };
+
+        if (assistantEntry.content && (voiceCallActiveRef.current || voiceModeAutoRead)) {
+          if (voiceCallActiveRef.current) setVoicePhase("speaking");
+          fetchAndQueueReplySpeech(assistantMsgId, assistantEntry.content, replyLang, afterSpeak);
+        } else {
+          stopSpeaking();
+          afterSpeak();
+        }
+      } catch (err: any) {
+        if (!ctrl.signal.aborted) {
+          setMicError(err?.message || "Hubo un corte breve procesando tu voz. Intenta hablar de nuevo.");
+        }
+        stopSpeaking();
+        setIsThinking(false);
+        if (continueHandsFreeLoop && voiceCallActiveRef.current && !voiceMutedRef.current) {
+          setTimeout(() => beginListeningTurnRef.current?.(true), 1000);
+        } else {
+          setVoicePhase("idle");
+        }
+      }
+    },
+    [
+      currentPropertySlug,
+      fetchAndQueueReplySpeech,
+      handoffResult,
+      pageLang,
+      playInstantFiller,
+      stopSpeaking,
+      voiceModeAutoRead,
+    ]
+  );
+
+  // Start a single universal MediaRecorder listening turn with Web Audio VAD auto-silence detection
+  const beginListeningTurn = useCallback(
+    async (autoVad: boolean) => {
+      if (voiceMutedRef.current && autoVad) return;
+      stopSpeaking();
+      stopActiveRecorder(true);
+
+      const stream = await ensureMicStream();
+      if (!stream) {
+        if (voiceCallActiveRef.current) {
+          endVoiceCall();
+        }
+        return;
+      }
+
+      const mime = pickSupportedRecorderMime();
+      recorderMimeRef.current = mime;
+      recordedChunksRef.current = [];
+      discardNextRecordingRef.current = false;
+
+      let recorder: MediaRecorder;
+      try {
+        recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          recordedChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        clearVadTimer();
+        setQuickRecording(false);
+        const shouldDiscard = discardNextRecordingRef.current;
+        const chunks = recordedChunksRef.current;
+        recordedChunksRef.current = [];
+        if (shouldDiscard || chunks.length === 0) {
+          if (!voiceCallActiveRef.current) {
+            releaseMicrophoneStream();
+          }
+          return;
+        }
+        const blobType = recorder.mimeType || recorderMimeRef.current || "audio/webm";
+        const blob = new Blob(chunks, { type: blobType });
+        const keepLoop = voiceCallActiveRef.current;
+        if (!keepLoop) {
+          releaseMicrophoneStream();
+        }
+        submitRecordedVoiceBlob(blob, keepLoop);
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(250);
+      setVoicePhase("listening");
+      if (!voiceCallActiveRef.current) {
+        setQuickRecording(true);
+      }
+
+      // Real-time volume visualization + Hands-Free Silence Detection (VAD)
+      const startedAt = Date.now();
+      let heardSpeech = false;
+      let speechFrames = 0;
+      let lastSpeechAt = Date.now();
+      const buf = analyserRef.current ? new Uint8Array(analyserRef.current.fftSize) : null;
+
+      vadTimerRef.current = window.setInterval(() => {
+        const now = Date.now();
+        let rms = 0;
+        if (analyserRef.current && buf) {
+          analyserRef.current.getByteTimeDomainData(buf);
+          let sumSq = 0;
+          for (let i = 0; i < buf.length; i++) {
+            const norm = (buf[i] - 128) / 128;
+            sumSq += norm * norm;
+          }
+          rms = Math.sqrt(sumSq / buf.length);
+          setMicLevel(Math.min(1, rms * 5.2));
+        }
+
+        if (rms > 0.022) {
+          speechFrames += 1;
+          if (speechFrames >= 3) {
+            heardSpeech = true;
+          }
+          lastSpeechAt = now;
+        }
+
+        const elapsed = now - startedAt;
+        // Auto-stop ~1.15s after user finishes speaking (patient yet responsive, zero awkward cutoffs!)
+        if (autoVad && heardSpeech && now - lastSpeechAt >= 1150 && elapsed >= 1100) {
+          stopActiveRecorder(false);
+          return;
+        }
+        // Hard safety cap (18s per utterance): if no speech detected, silently recycle turn without filler
+        if (elapsed >= 18000) {
+          if (!heardSpeech && voiceCallActiveRef.current && !voiceMutedRef.current) {
+            stopActiveRecorder(true);
+            setTimeout(() => beginListeningTurnRef.current?.(true), 150);
+          } else {
+            stopActiveRecorder(false);
+          }
+        }
+      }, 80);
+    },
+    [
+      clearVadTimer,
+      endVoiceCall,
+      ensureMicStream,
+      releaseMicrophoneStream,
+      stopActiveRecorder,
+      stopSpeaking,
+      submitRecordedVoiceBlob,
+    ]
+  );
+
+  useEffect(() => {
+    beginListeningTurnRef.current = beginListeningTurn;
+  }, [beginListeningTurn]);
+
+  // Enter Full Hands-Free "Gemini Live"-style Voice Call Mode
+  const startLiveVoiceCall = useCallback(async () => {
+    setInteractionChosen("voice");
+    setVoiceModeAutoRead(true);
+    setMicError("");
+    ensureUnlockedAudioEl();
+
+    setVoiceCallActive(true);
+    voiceCallActiveRef.current = true;
+    setVoiceMuted(false);
+    voiceMutedRef.current = false;
+    setVoicePhase("connecting");
+
+    const stream = await ensureMicStream();
+    if (!stream) {
+      endVoiceCall();
+      return;
+    }
+
+    // If this is the start of the conversation (and we haven't already greeted by voice), play instant Umbriel welcome!
+    const alreadyGreetedOrStarted = messagesRef.current.some(
+      (m) => m.role === "user" || m.id.startsWith("voice-greet-")
+    );
+    if (!alreadyGreetedOrStarted) {
+      const langNow = activeLangRef.current;
+      const welcomeText = GREETING_BY_LANG[langNow].voiceWelcome;
+      const vid = `voice-greet-${Date.now()}`;
+      setMessages((prev) => [
+        ...prev,
+        { id: vid, role: "assistant", content: welcomeText, lang: langNow, viaVoice: true },
+      ]);
+      setVoicePhase("speaking");
+
+      const resumeMicAfterWelcome = () => {
+        if (voiceCallActiveRef.current && !voiceMutedRef.current) {
+          beginListeningTurnRef.current?.(true);
+        }
+      };
+
+      const audio = ensureUnlockedAudioEl();
+      const instantUrl = INSTANT_WELCOME_AUDIO[langNow] || INSTANT_WELCOME_AUDIO.es;
+      if (audio && instantUrl) {
+        stopSpeaking();
+        setSpeakingMsgId(vid);
+        audio.src = instantUrl;
+        audio.onended = () => {
+          audio.onended = null;
+          audio.onerror = null;
+          setSpeakingMsgId(null);
+          resumeMicAfterWelcome();
+        };
+        audio.onerror = () => {
+          audio.onended = null;
+          audio.onerror = null;
+          setSpeakingMsgId(null);
+          // Fallback to live TTS if static welcome clip fails to load
+          speakMessage(vid, welcomeText, langNow, resumeMicAfterWelcome);
+        };
+        audio.play().catch(() => {
+          setSpeakingMsgId(null);
+          resumeMicAfterWelcome();
+        });
+      } else {
+        speakMessage(vid, welcomeText, langNow, resumeMicAfterWelcome);
+      }
+    } else {
+      beginListeningTurnRef.current?.(true);
+    }
+  }, [endVoiceCall, ensureMicStream, ensureUnlockedAudioEl, speakMessage, stopSpeaking]);
+
+  // Tap big center orb inside Voice Call Stage: interrupt Alejandro (even during instant filler/thinking!) OR send now
+  const handleVoiceOrbTap = () => {
+    if (
+      voicePhase === "speaking" ||
+      voicePhase === "thinking" ||
+      speakingMsgId ||
+      loadingAudioMsgId ||
+      fillerPlayingRef.current
+    ) {
+      if (voiceAbortRef.current) {
+        voiceAbortRef.current.abort();
+        voiceAbortRef.current = null;
+      }
+      setIsThinking(false);
+      interruptedPrevRef.current = true;
+      stopSpeaking();
+      beginListeningTurn(true);
+      return;
+    }
+    if (voicePhase === "listening") {
+      stopActiveRecorder(false);
+      return;
+    }
+    if (voicePhase === "idle") {
+      setVoiceMuted(false);
+      voiceMutedRef.current = false;
+      beginListeningTurn(true);
+    }
+  };
+
+  // Quick single-turn mic button inside written chat mode
+  const handleQuickMicToggle = async () => {
+    ensureUnlockedAudioEl();
+    if (quickRecording) {
+      stopActiveRecorder(false);
+      return;
+    }
+    if (speakingMsgId || loadingAudioMsgId) {
+      interruptedPrevRef.current = true;
+      stopSpeaking();
+    }
+    setInteractionChosen("text");
+    setVoiceModeAutoRead(true);
+    await beginListeningTurn(true);
+  };
+
+  // Warm initial greeting when opened — asks Voice vs Written clearly
   useEffect(() => {
     if (isOpen && messages.length === 0) {
       const g = GREETING_BY_LANG[activeLang];
       const welcomeId = "welcome-alejandro";
       setMessages([{ id: welcomeId, role: "assistant", content: g.msg, lang: activeLang }]);
-      setQuickReplies(g.qrs);
-      if (voiceModeEnabled) {
-        speakMessage(welcomeId, g.msg, activeLang);
-      }
+      setQuickReplies([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -362,16 +1177,20 @@ export default function AIAssistant({ lang }: { lang: string }) {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, showHandoffForm, isThinking, quickReplies]);
+  }, [messages, showHandoffForm, isThinking, quickReplies, voicePhase, micError]);
 
   const sendUserText = useCallback(
     async (rawText: string) => {
       const userMsg = rawText.trim();
       if (!userMsg || isThinking) return;
 
+      if (interactionChosen === "none") {
+        setInteractionChosen("text");
+      }
+
       const wasSpeaking = Boolean(speakingMsgId || loadingAudioMsgId);
       stopSpeaking();
-      stopListening();
+      stopActiveRecorder(true);
 
       const nextUserEntry: ChatMessage = {
         id: `u-${Date.now()}`,
@@ -466,7 +1285,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
           setShowHandoffForm(true);
         }
 
-        if (voiceModeEnabled) {
+        if (voiceModeAutoRead) {
           speakMessage(assistantId, assistantEntry.content, replyLang);
         }
       } catch {
@@ -488,6 +1307,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
       activeLang,
       currentPropertySlug,
       handoffResult,
+      interactionChosen,
       isThinking,
       languageConfirmed,
       loadingAudioMsgId,
@@ -496,9 +1316,9 @@ export default function AIAssistant({ lang }: { lang: string }) {
       profile,
       speakMessage,
       speakingMsgId,
-      stopListening,
+      stopActiveRecorder,
       stopSpeaking,
-      voiceModeEnabled,
+      voiceModeAutoRead,
     ]
   );
 
@@ -524,52 +1344,8 @@ export default function AIAssistant({ lang }: { lang: string }) {
       ...prev.map((m) => ({ ...m, askLanguageSwitch: false })),
       { id: cid, role: "assistant", content: confirmCopy[chosen], lang: chosen },
     ]);
-    if (voiceModeEnabled) {
+    if (voiceModeAutoRead || voiceCallActiveRef.current) {
       speakMessage(cid, confirmCopy[chosen], chosen);
-    }
-  };
-
-  // Patient Microphone Voice Dictation (stops Alejandro immediately so he NEVER interrupts!)
-  const toggleMicrophone = () => {
-    if (isListening) {
-      stopListening();
-      return;
-    }
-    stopSpeaking();
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) return;
-    const rec = new SR();
-    rec.lang = activeLang === "en" ? "en-US" : activeLang === "fr" ? "fr-FR" : "es-DO";
-    rec.interimResults = true;
-    rec.continuous = false;
-
-    let finalTranscript = "";
-    rec.onstart = () => setIsListening(true);
-    rec.onresult = (event: any) => {
-      let interim = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const piece = event.results[i][0]?.transcript || "";
-        if (event.results[i].isFinal) finalTranscript += piece;
-        else interim += piece;
-      }
-      setInput((finalTranscript + interim).trim());
-    };
-    rec.onerror = () => {
-      setIsListening(false);
-      recognitionRef.current = null;
-    };
-    rec.onend = () => {
-      setIsListening(false);
-      recognitionRef.current = null;
-      if (finalTranscript.trim()) {
-        sendUserText(finalTranscript.trim());
-      }
-    };
-    recognitionRef.current = rec;
-    try {
-      rec.start();
-    } catch {
-      setIsListening(false);
     }
   };
 
@@ -621,7 +1397,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
       setShowHandoffForm(false);
       const mid = `handoff-${Date.now()}`;
       setMessages((prev) => [...prev, { id: mid, role: "assistant", content: doneMsg, lang: activeLang }]);
-      if (voiceModeEnabled) {
+      if (voiceModeAutoRead || voiceCallActiveRef.current) {
         speakMessage(mid, doneMsg, activeLang);
       }
     } catch (err: any) {
@@ -639,21 +1415,26 @@ export default function AIAssistant({ lang }: { lang: string }) {
       : `Hola, acabo de conversar con Alejandro en la web${profile.name ? ` (soy ${profile.name})` : ""}${profile.purpose ? ` sobre ${profile.purpose}` : ""} y me gustaría recibir opciones personalizadas.`
   );
 
+  const G = GREETING_BY_LANG[activeLang];
+  const lastAssistantMsg = [...messages].reverse().find((m) => m.role === "assistant");
+  const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
+
   return (
     <>
       {/* Floating Alejandro Concierge Launcher */}
       <div className="fixed bottom-5 right-5 z-[1000] flex items-end gap-2.5">
         {!isOpen && showBubbleHint && (
-          <div className="hidden sm:flex items-center gap-2 bg-[#111216]/95 border border-luxury-gold/50 text-white text-xs px-3.5 py-2 rounded-full shadow-2xl backdrop-blur-md">
+          <div className="hidden sm:flex items-center gap-2 bg-[#111216]/95 border border-luxury-gold/55 text-white text-xs px-3.5 py-2 rounded-full shadow-2xl backdrop-blur-md">
             <button
               type="button"
               onClick={() => {
                 setShowBubbleHint(false);
                 setIsOpen(true);
               }}
-              className="font-medium hover:text-luxury-gold transition cursor-pointer"
+              className="font-medium hover:text-luxury-gold transition cursor-pointer inline-flex items-center gap-1.5"
             >
-              {GREETING_BY_LANG[activeLang].bubbleHint}
+              <FaMicrophone className="text-luxury-gold text-[10px]" />
+              {G.bubbleHint}
             </button>
             <button
               type="button"
@@ -671,8 +1452,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
           whileTap={{ scale: 0.94 }}
           onClick={() => {
             if (isOpen) {
-              stopSpeaking();
-              stopListening();
+              endVoiceCall();
             }
             setShowBubbleHint(false);
             setIsOpen(!isOpen);
@@ -700,7 +1480,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
         </motion.button>
       </div>
 
-      {/* Alejandro Chat Window */}
+      {/* Alejandro Chat & Live Voice Window */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -709,9 +1489,9 @@ export default function AIAssistant({ lang }: { lang: string }) {
             exit={{ opacity: 0, scale: 0.9, y: 30 }}
             data-ai-assistant-window="true"
             data-alejandro-concierge="true"
-            className="fixed bottom-24 right-4 sm:right-5 z-[1000] w-[395px] max-w-[94vw] h-[590px] max-h-[82vh] bg-[#111216] border border-luxury-gold/45 rounded-2xl shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl"
+            className="fixed bottom-24 right-4 sm:right-5 z-[1000] w-[405px] max-w-[94vw] h-[610px] max-h-[84vh] bg-[#111216] border border-luxury-gold/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl"
           >
-            {/* Header with Alejandro's Portrait + Umbriel Voice Toggle + Language Pills */}
+            {/* Header with Alejandro Portrait + Prominent Live Voice Call Button */}
             <div className="bg-gradient-to-r from-[#171510] via-[#121318] to-[#171510] border-b border-luxury-gold/40 px-4 py-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="relative shrink-0">
@@ -719,7 +1499,9 @@ export default function AIAssistant({ lang }: { lang: string }) {
                     src="/images/alejandro-concierge.jpg"
                     alt="Alejandro"
                     className={`w-11 h-11 rounded-full object-cover border-2 ${
-                      speakingMsgId ? "border-emerald-400" : "border-luxury-gold"
+                      voicePhase === "listening" || speakingMsgId
+                        ? "border-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.6)]"
+                        : "border-luxury-gold"
                     }`}
                   />
                   <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 rounded-full border-2 border-[#111216]" />
@@ -732,11 +1514,13 @@ export default function AIAssistant({ lang }: { lang: string }) {
                     </span>
                   </div>
                   <div className="text-[11px] text-emerald-300 truncate">
-                    {isListening
+                    {voicePhase === "connecting"
+                      ? T.connecting
+                      : voicePhase === "listening" || quickRecording
                       ? T.listening
-                      : speakingMsgId
+                      : speakingMsgId || voicePhase === "speaking"
                       ? T.speaking
-                      : isThinking
+                      : isThinking || voicePhase === "thinking"
                       ? T.thinking
                       : T.online}
                   </div>
@@ -744,36 +1528,34 @@ export default function AIAssistant({ lang }: { lang: string }) {
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                {/* Voice Umbriel Toggle */}
+                {/* Prominent Live Voice Call Button */}
                 <button
                   type="button"
+                  data-alejandro-call-btn="true"
                   data-alejandro-voice-toggle="true"
                   onClick={() => {
-                    if (voiceModeEnabled) {
-                      stopSpeaking();
-                      setVoiceModeEnabled(false);
+                    if (voiceCallActive) {
+                      endVoiceCall();
                     } else {
-                      setVoiceModeEnabled(true);
+                      startLiveVoiceCall();
                     }
                   }}
-                  title={voiceModeEnabled ? T.voiceOn : T.voiceOff}
-                  aria-label={voiceModeEnabled ? T.voiceOn : T.voiceOff}
-                  className={`h-8 px-2.5 rounded-lg text-[10px] font-bold border inline-flex items-center gap-1 transition cursor-pointer ${
-                    voiceModeEnabled
-                      ? "bg-luxury-gold text-black border-luxury-gold"
-                      : "bg-black/60 text-gray-300 border-white/20 hover:border-luxury-gold/60"
+                  title={voiceCallActive ? T.voiceSwitchToText : T.voiceBtn}
+                  className={`h-8 px-3 rounded-full text-[11px] font-bold border inline-flex items-center gap-1.5 transition cursor-pointer shadow ${
+                    voiceCallActive
+                      ? "bg-emerald-500 text-black border-emerald-400 animate-pulse"
+                      : "bg-luxury-gold text-black border-luxury-gold hover:bg-white shadow-[0_0_14px_rgba(212,175,55,0.4)]"
                   }`}
                 >
-                  {voiceModeEnabled ? <FaVolumeUp /> : <FaVolumeMute />}
-                  <span className="hidden sm:inline">Voz</span>
+                  <FaMicrophone className="text-[11px]" />
+                  <span>{voiceCallActive ? T.inCallBadge : T.voiceBtn}</span>
                 </button>
 
                 {/* Close */}
                 <button
                   type="button"
                   onClick={() => {
-                    stopSpeaking();
-                    stopListening();
+                    endVoiceCall();
                     setIsOpen(false);
                   }}
                   className="w-8 h-8 rounded-lg bg-black/50 border border-white/15 text-gray-300 hover:text-white flex items-center justify-center cursor-pointer"
@@ -785,430 +1567,810 @@ export default function AIAssistant({ lang }: { lang: string }) {
               </div>
             </div>
 
-            {/* Messages Area */}
-            <div
-              ref={scrollRef}
-              className="flex-1 px-3.5 py-4 overflow-y-auto space-y-3 bg-black/60 custom-scrollbar"
-            >
-              {messages.map((msg) => {
-                const isBot = msg.role === "assistant";
-                const isThisSpeaking = speakingMsgId === msg.id;
-                const isThisLoadingAudio = loadingAudioMsgId === msg.id;
-                return (
-                  <div key={msg.id} className="space-y-2">
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className={`flex items-end gap-2 ${isBot ? "justify-start" : "justify-end"}`}
-                    >
-                      {isBot && (
-                        <img
-                          src="/images/alejandro-concierge.jpg"
-                          alt="Alejandro"
-                          className="w-6 h-6 rounded-full object-cover border border-luxury-gold/70 shrink-0 mb-0.5"
-                        />
-                      )}
-                      <div
-                        className={`max-w-[84%] px-3.5 py-2.5 rounded-2xl text-[13px] leading-relaxed ${
-                          isBot
-                            ? "bg-[#1a1c22] text-gray-100 border border-white/10 rounded-bl-sm"
-                            : "bg-luxury-gold text-black font-medium rounded-br-sm"
-                        }`}
-                      >
-                        <div className="whitespace-pre-line">{msg.content}</div>
-                        {isBot && (
-                          <div className="mt-1.5 flex items-center justify-end">
-                            <button
-                              type="button"
-                              data-alejandro-msg-speak="true"
-                              onClick={() => speakMessage(msg.id, msg.content, msg.lang || activeLang)}
-                              className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full transition cursor-pointer ${
-                                isThisSpeaking
-                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
-                                  : "text-gray-400 hover:text-luxury-gold"
-                              }`}
-                            >
-                              {isThisSpeaking ? (
-                                <>
-                                  <FaStop className="text-[8px]" /> {T.stopBtn}
-                                </>
-                              ) : isThisLoadingAudio ? (
-                                <>...</>
-                              ) : (
-                                <>
-                                  <FaVolumeUp className="text-[10px]" /> {T.listenBtn}
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </motion.div>
-
-                    {/* Polite Dynamic Language Switch Buttons */}
-                    {isBot && msg.askLanguageSwitch && !languageConfirmed && (
-                      <div
-                        data-alejandro-lang-switch="true"
-                        className="pl-8 space-y-1.5"
-                      >
-                        <div className="text-[10px] text-gray-400">{T.langSwitchPrompt}</div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(
-                            [
-                              { code: "es", label: "Español" },
-                              { code: "en", label: "English" },
-                              { code: "fr", label: "Français" },
-                            ] as Array<{ code: LangCode; label: string }>
-                          ).map((opt) => (
-                            <button
-                              key={opt.code}
-                              type="button"
-                              data-alejandro-lang-choice={opt.code}
-                              onClick={() => handleLanguageSelect(opt.code)}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
-                                activeLang === opt.code
-                                  ? "bg-luxury-gold text-black border-luxury-gold"
-                                  : "bg-zinc-900 text-gray-200 border-white/20 hover:border-luxury-gold"
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Interactive Page Filter Button (Syncs Live Website Catalog) */}
-                    {isBot && msg.catalogFilter && msg.catalogFilter.url && (
-                      <div className="pl-8">
-                        <button
-                          type="button"
-                          data-alejandro-page-filter-btn="true"
-                          onClick={() => {
-                            router.push(msg.catalogFilter!.url);
-                          }}
-                          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-luxury-gold/15 hover:bg-luxury-gold text-luxury-gold hover:text-black border border-luxury-gold/55 text-[11px] font-bold transition cursor-pointer"
-                        >
-                          <span className="inline-flex items-center gap-1.5 truncate">
-                            <FaSlidersH className="shrink-0" />
-                            <span className="truncate">{msg.catalogFilter.label}</span>
-                          </span>
-                          <span className="shrink-0">→</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Off-Market / Private Sourcing Badge */}
-                    {isBot && msg.offMarketRequested && (
-                      <div
-                        data-alejandro-offmarket-badge="true"
-                        className="pl-8"
-                      >
-                        <div className="px-3 py-2 rounded-xl bg-[#241c09] border border-luxury-gold/50 text-[11px] text-amber-100 leading-snug">
-                          <span className="font-bold text-luxury-gold block text-[10px] uppercase tracking-wider mb-0.5">
-                            {activeLang === "en"
-                              ? "Private Portfolio & Bespoke Sourcing · Reply ≤24h"
-                              : activeLang === "fr"
-                              ? "Portefeuille Privé & Recherche Sur Mesure · Réponse ≤24h"
-                              : "Cartera Privada & Búsqueda a la Medida · Respuesta ≤24h"}
-                          </span>
-                          {activeLang === "en"
-                            ? "We continuously upload properties and source off-market options directly with Ulises & our senior advisors."
-                            : activeLang === "fr"
-                            ? "Nous ajoutons continuellement de nouveaux biens et recherchons sur mesure avec Ulises et nos conseillers."
-                            : "Subimos propiedades continuamente y buscamos opciones privadas directamente con Ulises y nuestro equipo humano."}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Recommended Live Property Cards Inside Chat */}
-                    {isBot && Array.isArray(msg.properties) && msg.properties.length > 0 && (
-                      <div className="pl-8 space-y-2" data-alejandro-property-cards="true">
-                        {msg.properties.map((p) => (
-                          <div
-                            key={p.id}
-                            className="rounded-xl bg-[#15171d] border border-luxury-gold/35 overflow-hidden flex gap-2.5 p-2"
-                          >
-                            {p.image_url && (
-                              <img
-                                src={p.image_url}
-                                alt={p.title}
-                                className="w-16 h-16 rounded-lg object-cover shrink-0 border border-white/10"
-                              />
-                            )}
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="text-[10px] font-mono font-bold text-luxury-gold truncate">
-                                {p.code} · {p.location}
-                              </div>
-                              <div className="text-xs font-bold text-white leading-tight line-clamp-1">
-                                {p.title}
-                              </div>
-                              <div className="text-xs font-extrabold text-luxury-gold">
-                                {p.price_display}
-                              </div>
-                              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                <a
-                                  href={p.web_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white text-[10px] font-semibold"
-                                >
-                                  <FaExternalLinkAlt className="text-[8px]" /> {T.viewListing}
-                                </a>
-                                <a
-                                  href={p.brochure_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-luxury-gold/20 border border-luxury-gold/50 text-luxury-gold hover:bg-luxury-gold hover:text-black text-[10px] font-bold"
-                                >
-                                  <FaFilePdf className="text-[9px]" /> {T.brochurePdf}
-                                </a>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              {/* Typing Indicator */}
-              {isThinking && (
-                <div className="flex items-center gap-2 pl-1">
-                  <img
-                    src="/images/alejandro-concierge.jpg"
-                    alt="Alejandro"
-                    className="w-6 h-6 rounded-full object-cover border border-luxury-gold/70"
-                  />
-                  <div className="px-3 py-2 rounded-2xl bg-[#1a1c22] border border-white/10 text-xs text-gray-300 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-luxury-gold animate-bounce" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-luxury-gold animate-bounce [animation-delay:120ms]" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-luxury-gold animate-bounce [animation-delay:240ms]" />
-                  </div>
-                </div>
-              )}
-
-              {/* Contextual Quick Reply Chips */}
-              {!isThinking && quickReplies.length > 0 && !showHandoffForm && (
-                <div className="pl-8 flex flex-wrap gap-1.5" data-alejandro-quick-replies="true">
-                  {quickReplies.map((qr) => (
-                    <button
-                      key={qr}
-                      type="button"
-                      onClick={() => sendUserText(qr)}
-                      className="px-3 py-1.5 rounded-full bg-[#16181f] border border-luxury-gold/45 text-luxury-gold hover:bg-luxury-gold hover:text-black text-[11px] font-semibold transition cursor-pointer"
-                    >
-                      {qr}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Handoff Confirmation */}
-              {handoffResult && (
-                <div
-                  data-ai-handoff-confirmation={handoffResult.code}
-                  className="p-3.5 rounded-xl bg-emerald-950/60 border border-emerald-400/45 text-emerald-100 text-xs space-y-2"
-                >
-                  <div className="font-bold flex items-center gap-1.5 text-emerald-300">
-                    <FaCheckCircle /> CRM · {handoffResult.code}
-                  </div>
-                  <p className="leading-relaxed">{handoffResult.message}</p>
-                  <a
-                    href={`https://wa.me/${officialWa.digits}?text=${waFollowUpText}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] transition"
-                  >
-                    <FaWhatsapp /> {T.waBtn}
-                  </a>
-                </div>
-              )}
-
-              {/* Friendly Pre-Filled Mini-Form Inside Chat (Zero-Leak Lead Capture) */}
-              {showHandoffForm && !handoffResult && (
-                <form
-                  onSubmit={handleHandoffSubmit}
-                  data-ai-handoff-form="true"
-                  className="p-3.5 rounded-xl bg-[#16181f] border border-luxury-gold/55 space-y-2 text-xs shadow-lg"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-bold text-luxury-gold uppercase tracking-wider text-[10px]">
-                      {T.formTitle}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setShowHandoffForm(false)}
-                      className="text-gray-400 hover:text-white cursor-pointer"
-                      aria-label="Cerrar formulario"
-                    >
-                      <FaTimes />
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-gray-300">{T.formSub}</p>
-                  {handoffError && <p className="text-red-300 text-[11px]">{handoffError}</p>}
-
-                  <input
-                    type="text"
-                    required
-                    placeholder={activeLang === "en" ? "Your full name *" : activeLang === "fr" ? "Votre nom complet *" : "Tu nombre completo *"}
-                    value={profile.name}
-                    onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                    className="w-full bg-black border border-white/20 focus:border-luxury-gold rounded-lg px-2.5 py-2 text-white outline-none"
-                  />
-                  <input
-                    type="email"
-                    required
-                    placeholder={activeLang === "en" ? "Email address *" : activeLang === "fr" ? "Adresse e-mail *" : "Tu correo electrónico *"}
-                    value={profile.email}
-                    onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-                    className="w-full bg-black border border-white/20 focus:border-luxury-gold rounded-lg px-2.5 py-2 text-white outline-none"
-                  />
-                  <input
-                    type="tel"
-                    placeholder={activeLang === "en" ? "WhatsApp / Phone (optional)" : activeLang === "fr" ? "WhatsApp / Téléphone (optionnel)" : "WhatsApp o teléfono (opcional)"}
-                    value={profile.phone}
-                    onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                    className="w-full bg-black border border-white/20 focus:border-luxury-gold rounded-lg px-2.5 py-2 text-white outline-none"
-                  />
-                  <input
-                    type="text"
-                    placeholder={T.purposePlaceholder}
-                    value={profile.purpose}
-                    onChange={(e) => setProfile({ ...profile, purpose: e.target.value })}
-                    className="w-full bg-black border border-white/15 rounded-lg px-2.5 py-1.5 text-gray-200 outline-none"
-                  />
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <input
-                      type="text"
-                      placeholder={activeLang === "en" ? "Budget (USD)" : "Presupuesto (USD)"}
-                      value={profile.budget}
-                      onChange={(e) => setProfile({ ...profile, budget: e.target.value })}
-                      className="bg-black border border-white/15 rounded-lg px-2 py-1.5 text-gray-200 outline-none"
-                    />
-                    <input
-                      type="text"
-                      placeholder={activeLang === "en" ? "Preferred zone" : "Zona"}
-                      value={profile.zone}
-                      onChange={(e) => setProfile({ ...profile, zone: e.target.value })}
-                      className="bg-black border border-white/15 rounded-lg px-2 py-1.5 text-gray-200 outline-none"
-                    />
-                  </div>
-                  <p className="text-[10px] text-amber-200/85 leading-snug">
-                    {activeLang === "en"
-                      ? "Ulises or a senior human advisor will respond within the next 24 hours based on availability."
-                      : activeLang === "fr"
-                      ? "Ulises ou un conseiller humain vous répondra sous 24 heures selon nos disponibilités."
-                      : "Ulises o un asesor humano de nuestro equipo te contestará dentro de las próximas 24 horas según disponibilidad."}
-                  </p>
-                  <button
-                    type="submit"
-                    disabled={handoffSending}
-                    data-ai-handoff-submit="true"
-                    className="w-full bg-luxury-gold text-black font-bold py-2.5 rounded-lg hover:bg-white transition-colors cursor-pointer"
-                  >
-                    {handoffSending ? T.submittingBtn : T.submitBtn}
-                  </button>
-                </form>
-              )}
-            </div>
-
-            {/* Input Area with Barge-In & Patient Voice Mic */}
-            <div className="p-3 bg-[#14161c] border-t border-white/10 space-y-2">
-              <div className="flex items-center gap-2">
-                {micSupported && (
-                  <button
-                    type="button"
-                    onClick={toggleMicrophone}
-                    data-alejandro-mic-btn="true"
-                    title={isListening ? "Detener micrófono" : "Hablar por micrófono"}
-                    aria-label={isListening ? "Detener micrófono" : "Hablar por micrófono"}
-                    className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer ${
-                      isListening
-                        ? "bg-red-600 text-white animate-pulse"
-                        : "bg-black border border-white/20 text-luxury-gold hover:border-luxury-gold"
-                    }`}
-                  >
-                    {isListening ? <FaStop className="text-xs" /> : <FaMicrophone className="text-xs" />}
-                  </button>
-                )}
-                <input
-                  type="text"
-                  value={input}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val.trim().length > 0 && (speakingMsgId || loadingAudioMsgId)) {
-                      stopSpeaking();
-                    }
-                    setInput(val);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      sendUserText(input);
-                    }
-                  }}
-                  data-ai-assistant-input="true"
-                  placeholder={T.placeholder}
-                  className="flex-1 bg-black border border-white/15 rounded-full px-3.5 py-2 text-xs text-white focus:border-luxury-gold outline-none"
-                />
+            {/* Mic Permission / Hardware Error Banner (never silent!) */}
+            {micError && (
+              <div
+                data-alejandro-mic-error="true"
+                className="px-3.5 py-2.5 bg-amber-950/80 border-b border-amber-400/50 text-amber-100 text-[11px] flex items-start justify-between gap-2"
+              >
+                <span className="leading-snug">{micError}</span>
                 <button
                   type="button"
-                  disabled={isThinking || !input.trim()}
-                  onClick={() => sendUserText(input)}
-                  data-ai-assistant-send="true"
-                  className="bg-luxury-gold text-black w-9 h-9 rounded-full flex items-center justify-center hover:bg-white transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
-                  title="Enviar mensaje"
-                  aria-label="Enviar mensaje"
+                  onClick={() => setMicError("")}
+                  className="text-amber-300 hover:text-white shrink-0 cursor-pointer"
+                  aria-label="Cerrar aviso"
                 >
-                  <FaRegPaperPlane className="text-xs" />
+                  <FaTimes />
                 </button>
               </div>
+            )}
 
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1">
-                  {(["es", "en", "fr"] as LangCode[]).map((code) => (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() => {
-                        setActiveLang(code);
-                        setLanguageConfirmed(true);
-                      }}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase cursor-pointer transition ${
-                        activeLang === code
-                          ? "bg-luxury-gold/25 text-luxury-gold border border-luxury-gold/50"
-                          : "text-gray-400 hover:text-white"
+            {/* LIVE VOICE CALL STAGE (Gemini-Live-App style hands-free conversation!) */}
+            {voiceCallActive ? (
+              <div
+                ref={scrollRef}
+                data-alejandro-voice-stage="true"
+                className="flex-1 overflow-y-auto bg-gradient-to-b from-[#14120c] via-[#0d0e12] to-[#090a0d] px-4 py-5 flex flex-col items-center gap-4 custom-scrollbar"
+              >
+                {/* Animated Interactive Portrait Orb */}
+                <div className="relative flex flex-col items-center pt-2">
+                  <div className="relative flex items-center justify-center w-36 h-36">
+                    {/* Outer Reactive Soundwave Ring */}
+                    <span
+                      className={`absolute inset-0 rounded-full transition-transform duration-100 ${
+                        voicePhase === "listening"
+                          ? "bg-luxury-gold/20 border border-luxury-gold/60"
+                          : voicePhase === "speaking" || Boolean(fillerCaption)
+                          ? "bg-emerald-400/20 border border-emerald-400/60 animate-ping"
+                          : voicePhase === "thinking"
+                          ? "bg-luxury-gold/15 border border-luxury-gold/40 animate-pulse"
+                          : "bg-white/5 border border-white/15"
                       }`}
+                      style={
+                        voicePhase === "listening"
+                          ? { transform: `scale(${1 + micLevel * 0.35})` }
+                          : undefined
+                      }
+                    />
+                    {/* Middle Halo */}
+                    <span
+                      className={`absolute inset-3 rounded-full transition-transform duration-100 ${
+                        voicePhase === "listening"
+                          ? "bg-luxury-gold/25 border border-luxury-gold/80"
+                          : voicePhase === "speaking"
+                          ? "bg-emerald-400/25 border border-emerald-400/70"
+                          : "bg-luxury-gold/10 border border-luxury-gold/30"
+                      }`}
+                      style={
+                        voicePhase === "listening"
+                          ? { transform: `scale(${1 + micLevel * 0.2})` }
+                          : undefined
+                      }
+                    />
+
+                    {/* Tappable Center Orb (Interrupt or Send Now) */}
+                    <button
+                      type="button"
+                      data-alejandro-voice-orb="true"
+                      onClick={handleVoiceOrbTap}
+                      className="relative z-10 w-24 h-24 rounded-full overflow-hidden border-2 border-luxury-gold shadow-[0_0_24px_rgba(212,175,55,0.45)] cursor-pointer group"
+                      title={voicePhase === "speaking" ? T.voiceInterrupt : T.voiceSendNow}
                     >
-                      {code}
+                      <img
+                        src="/images/alejandro-concierge.jpg"
+                        alt="Alejandro en vivo"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-lg">
+                        <FaMicrophone />
+                      </span>
                     </button>
-                  ))}
-                  <a
-                    href={`https://wa.me/${officialWa.digits}?text=${waFollowUpText}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold text-emerald-300 hover:text-emerald-200"
+                  </div>
+
+                  {/* Live Voice State Label */}
+                  <div
+                    data-alejandro-voice-status="true"
+                    className={`mt-2 text-xs font-bold tracking-wide text-center ${
+                      voicePhase === "listening"
+                        ? "text-luxury-gold"
+                        : voicePhase === "speaking"
+                        ? "text-emerald-300"
+                        : "text-gray-200"
+                    }`}
                   >
-                    <FaWhatsapp /> WhatsApp
-                  </a>
+                    {voicePhase === "connecting"
+                      ? T.connecting
+                      : voicePhase === "listening"
+                      ? T.voiceStageListening
+                      : voicePhase === "speaking"
+                      ? T.voiceStageSpeaking
+                      : voicePhase === "thinking"
+                      ? T.voiceStageThinking
+                      : T.online}
+                  </div>
+                  <p className="text-[11px] text-gray-400 text-center max-w-[290px] mt-1 leading-snug">
+                    {T.voiceHint}
+                  </p>
                 </div>
-                {!handoffResult && (
+
+                {/* Live Call Action Buttons */}
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {voicePhase === "listening" && (
+                    <button
+                      type="button"
+                      data-alejandro-voice-send-now="true"
+                      onClick={() => stopActiveRecorder(false)}
+                      className="px-4 py-2 rounded-full bg-luxury-gold hover:bg-white text-black text-xs font-bold inline-flex items-center gap-1.5 shadow-lg cursor-pointer transition"
+                    >
+                      <FaRegPaperPlane className="text-[11px]" /> {T.voiceSendNow}
+                    </button>
+                  )}
+                  {(voicePhase === "speaking" || voicePhase === "thinking" || speakingMsgId || Boolean(fillerCaption)) && (
+                    <button
+                      type="button"
+                      data-alejandro-voice-interrupt="true"
+                      onClick={handleVoiceOrbTap}
+                      className="px-4 py-2 rounded-full bg-luxury-gold hover:bg-white text-black text-xs font-bold inline-flex items-center gap-1.5 shadow-lg cursor-pointer transition"
+                    >
+                      <FaMicrophone className="text-[11px]" /> {T.voiceInterrupt}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
-                      stopSpeaking();
-                      setShowHandoffForm((v) => !v);
+                      const nextMute = !voiceMuted;
+                      setVoiceMuted(nextMute);
+                      voiceMutedRef.current = nextMute;
+                      if (nextMute) {
+                        stopActiveRecorder(true);
+                        setVoicePhase("idle");
+                      } else {
+                        beginListeningTurn(true);
+                      }
                     }}
-                    data-ai-handoff-trigger="true"
-                    className="text-[10px] uppercase font-bold text-black bg-luxury-gold px-2.5 py-1 rounded-full hover:bg-white transition-colors inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                    className={`px-3 py-2 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition ${
+                      voiceMuted
+                        ? "bg-red-950/70 border-red-400/50 text-red-200"
+                        : "bg-zinc-900 border-white/15 text-gray-200 hover:border-luxury-gold"
+                    }`}
                   >
-                    <FaUserTie /> {T.advisorBtn}
+                    {voiceMuted ? <FaMicrophoneSlash /> : <FaMicrophone />}
+                    {voiceMuted ? T.voiceUnmute : T.voiceMute}
                   </button>
-                )}
+                  <button
+                    type="button"
+                    data-alejandro-switch-text="true"
+                    onClick={() => {
+                      endVoiceCall();
+                      setInteractionChosen("text");
+                    }}
+                    className="px-3 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-gray-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+                  >
+                    <FaKeyboard /> {T.voiceSwitchToText}
+                  </button>
+                </div>
+
+                {/* Live Subtitles & Latest Property Cards During Voice Call */}
+                <div className="w-full space-y-2.5 pt-1">
+                  {lastUserMsg && (
+                    <div className="rounded-xl bg-luxury-gold/15 border border-luxury-gold/30 px-3 py-2 text-xs text-amber-100">
+                      <span className="text-[10px] uppercase tracking-wider text-luxury-gold font-bold block mb-0.5">
+                        Tú dijiste
+                      </span>
+                      {lastUserMsg.content}
+                    </div>
+                  )}
+                  {fillerCaption && (
+                    <div
+                      data-alejandro-filler-caption="true"
+                      className="rounded-xl bg-emerald-950/50 border border-emerald-400/45 px-3 py-2.5 text-xs text-emerald-100 leading-relaxed flex items-start gap-2 animate-pulse"
+                    >
+                      <FaVolumeUp className="text-emerald-300 mt-0.5 shrink-0" />
+                      <div>
+                        <span className="text-[10px] uppercase tracking-wider text-emerald-300 font-bold block mb-0.5">
+                          Alejandro · En vivo
+                        </span>
+                        {fillerCaption}
+                      </div>
+                    </div>
+                  )}
+                  {!fillerCaption && lastAssistantMsg && (
+                    <div className="rounded-xl bg-[#1a1c22] border border-white/10 px-3 py-2.5 text-xs text-gray-100 leading-relaxed">
+                      <span className="text-[10px] uppercase tracking-wider text-emerald-300 font-bold block mb-0.5">
+                        Alejandro
+                      </span>
+                      {lastAssistantMsg.content}
+                    </div>
+                  )}
+
+                  {lastAssistantMsg?.catalogFilter?.url && (
+                    <button
+                      type="button"
+                      data-alejandro-page-filter-btn="true"
+                      onClick={() => router.push(lastAssistantMsg.catalogFilter!.url)}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-luxury-gold/15 hover:bg-luxury-gold text-luxury-gold hover:text-black border border-luxury-gold/55 text-[11px] font-bold transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <FaSlidersH className="shrink-0" />
+                        <span className="truncate">{lastAssistantMsg.catalogFilter.label}</span>
+                      </span>
+                      <span className="shrink-0">→</span>
+                    </button>
+                  )}
+
+                  {Array.isArray(lastAssistantMsg?.properties) && lastAssistantMsg.properties.length > 0 && (
+                    <div className="space-y-2" data-alejandro-property-cards="true">
+                      {lastAssistantMsg.properties.slice(0, 2).map((p) => (
+                        <div
+                          key={p.id}
+                          className="rounded-xl bg-[#15171d] border border-luxury-gold/35 overflow-hidden flex gap-2.5 p-2"
+                        >
+                          {p.image_url && (
+                            <img
+                              src={p.image_url}
+                              alt={p.title}
+                              className="w-14 h-14 rounded-lg object-cover shrink-0 border border-white/10"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="text-[10px] font-mono font-bold text-luxury-gold truncate">
+                              {p.code} · {p.location}
+                            </div>
+                            <div className="text-xs font-bold text-white leading-tight line-clamp-1">
+                              {p.title}
+                            </div>
+                            <div className="text-xs font-extrabold text-luxury-gold">{p.price_display}</div>
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              <a
+                                href={p.web_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white text-[10px] font-semibold"
+                              >
+                                <FaExternalLinkAlt className="text-[8px]" /> {T.viewListing}
+                              </a>
+                              <a
+                                href={p.brochure_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-luxury-gold/20 border border-luxury-gold/50 text-luxury-gold hover:bg-luxury-gold hover:text-black text-[10px] font-bold"
+                              >
+                                <FaFilePdf className="text-[9px]" /> {T.brochurePdf}
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {showHandoffForm && !handoffResult && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        endVoiceCall();
+                        setInteractionChosen("text");
+                      }}
+                      className="w-full py-2.5 px-3 rounded-xl bg-luxury-gold text-black text-xs font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-white transition"
+                    >
+                      <FaUserTie /> {T.formTitle} →
+                    </button>
+                  )}
+                </div>
+
+                {/* Bottom Hang Up Bar */}
+                <div className="mt-auto pt-2 w-full flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      endVoiceCall();
+                      setInteractionChosen("text");
+                    }}
+                    className="px-4 py-2 rounded-full bg-red-600/90 hover:bg-red-500 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer shadow"
+                  >
+                    <FaPhoneSlash /> {activeLang === "en" ? "End voice call" : activeLang === "fr" ? "Terminer l'appel" : "Finalizar voz"}
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <>
+                {/* WRITTEN CHAT MESSAGES AREA */}
+                <div
+                  ref={scrollRef}
+                  className="flex-1 px-3.5 py-4 overflow-y-auto space-y-3 bg-black/60 custom-scrollbar"
+                >
+                  {messages.map((msg) => {
+                    const isBot = msg.role === "assistant";
+                    const isThisSpeaking = speakingMsgId === msg.id;
+                    const isThisLoadingAudio = loadingAudioMsgId === msg.id;
+                    return (
+                      <div key={msg.id} className="space-y-2">
+                        <motion.div
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className={`flex items-end gap-2 ${isBot ? "justify-start" : "justify-end"}`}
+                        >
+                          {isBot && (
+                            <img
+                              src="/images/alejandro-concierge.jpg"
+                              alt="Alejandro"
+                              className="w-6 h-6 rounded-full object-cover border border-luxury-gold/70 shrink-0 mb-0.5"
+                            />
+                          )}
+                          <div
+                            className={`max-w-[84%] px-3.5 py-2.5 rounded-2xl text-[13px] leading-relaxed ${
+                              isBot
+                                ? "bg-[#1a1c22] text-gray-100 border border-white/10 rounded-bl-sm"
+                                : "bg-luxury-gold text-black font-medium rounded-br-sm"
+                            }`}
+                          >
+                            <div className="whitespace-pre-line">{msg.content}</div>
+                            {isBot && (
+                              <div className="mt-1.5 flex items-center justify-end">
+                                <button
+                                  type="button"
+                                  data-alejandro-msg-speak="true"
+                                  onClick={() => speakMessage(msg.id, msg.content, msg.lang || activeLang)}
+                                  className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full transition cursor-pointer ${
+                                    isThisSpeaking
+                                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                                      : "text-gray-400 hover:text-luxury-gold"
+                                  }`}
+                                >
+                                  {isThisSpeaking ? (
+                                    <>
+                                      <FaStop className="text-[8px]" /> {T.stopBtn}
+                                    </>
+                                  ) : isThisLoadingAudio ? (
+                                    <>...</>
+                                  ) : (
+                                    <>
+                                      <FaVolumeUp className="text-[10px]" /> {T.listenBtn}
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+
+                        {/* Prominent Voice vs Text Mode Picker right under Opening Greeting */}
+                        {msg.id === "welcome-alejandro" && interactionChosen === "none" && (
+                          <div
+                            data-alejandro-mode-picker="true"
+                            className="pl-8 grid grid-cols-1 gap-2 pt-1"
+                          >
+                            <button
+                              type="button"
+                              data-alejandro-choose-voice="true"
+                              onClick={startLiveVoiceCall}
+                              className="w-full text-left p-3 rounded-xl bg-gradient-to-r from-[#d4af37] via-[#e5c55a] to-[#c9a230] hover:brightness-110 text-black shadow-[0_6px_22px_rgba(212,175,55,0.35)] transition cursor-pointer flex items-center gap-3"
+                            >
+                              <span className="w-10 h-10 rounded-full bg-black text-luxury-gold flex items-center justify-center shrink-0 text-base shadow">
+                                <FaMicrophone />
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-xs font-extrabold uppercase tracking-wide">
+                                  {G.chooseVoiceTitle}
+                                </span>
+                                <span className="block text-[11px] text-black/80 leading-snug mt-0.5">
+                                  {G.chooseVoiceSub}
+                                </span>
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              data-alejandro-choose-text="true"
+                              onClick={() => {
+                                setInteractionChosen("text");
+                                setQuickReplies(G.qrs);
+                              }}
+                              className="w-full text-left p-3 rounded-xl bg-[#16181f] hover:bg-[#1e212b] border border-luxury-gold/45 text-white transition cursor-pointer flex items-center gap-3"
+                            >
+                              <span className="w-10 h-10 rounded-full bg-luxury-gold/15 border border-luxury-gold/40 text-luxury-gold flex items-center justify-center shrink-0 text-base">
+                                <FaKeyboard />
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-xs font-bold text-white">
+                                  {G.chooseTextTitle}
+                                </span>
+                                <span className="block text-[11px] text-gray-400 leading-snug mt-0.5">
+                                  {G.chooseTextSub}
+                                </span>
+                              </span>
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Polite Dynamic Language Switch Buttons */}
+                        {isBot && msg.askLanguageSwitch && !languageConfirmed && (
+                          <div data-alejandro-lang-switch="true" className="pl-8 space-y-1.5">
+                            <div className="text-[10px] text-gray-400">{T.langSwitchPrompt}</div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(
+                                [
+                                  { code: "es", label: "Español" },
+                                  { code: "en", label: "English" },
+                                  { code: "fr", label: "Français" },
+                                ] as Array<{ code: LangCode; label: string }>
+                              ).map((opt) => (
+                                <button
+                                  key={opt.code}
+                                  type="button"
+                                  data-alejandro-lang-choice={opt.code}
+                                  onClick={() => handleLanguageSelect(opt.code)}
+                                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                                    activeLang === opt.code
+                                      ? "bg-luxury-gold text-black border-luxury-gold"
+                                      : "bg-zinc-900 text-gray-200 border-white/20 hover:border-luxury-gold"
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Interactive Page Filter Button (Syncs Live Website Catalog) */}
+                        {isBot && msg.catalogFilter && msg.catalogFilter.url && (
+                          <div className="pl-8">
+                            <button
+                              type="button"
+                              data-alejandro-page-filter-btn="true"
+                              onClick={() => router.push(msg.catalogFilter!.url)}
+                              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-luxury-gold/15 hover:bg-luxury-gold text-luxury-gold hover:text-black border border-luxury-gold/55 text-[11px] font-bold transition cursor-pointer"
+                            >
+                              <span className="inline-flex items-center gap-1.5 truncate">
+                                <FaSlidersH className="shrink-0" />
+                                <span className="truncate">{msg.catalogFilter.label}</span>
+                              </span>
+                              <span className="shrink-0">→</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Off-Market / Private Sourcing Badge */}
+                        {isBot && msg.offMarketRequested && (
+                          <div data-alejandro-offmarket-badge="true" className="pl-8">
+                            <div className="px-3 py-2 rounded-xl bg-[#241c09] border border-luxury-gold/50 text-[11px] text-amber-100 leading-snug">
+                              <span className="font-bold text-luxury-gold block text-[10px] uppercase tracking-wider mb-0.5">
+                                {activeLang === "en"
+                                  ? "Private Portfolio & Bespoke Sourcing · Reply ≤24h"
+                                  : activeLang === "fr"
+                                  ? "Portefeuille Privé & Recherche Sur Mesure · Réponse ≤24h"
+                                  : "Cartera Privada & Búsqueda a la Medida · Respuesta ≤24h"}
+                              </span>
+                              {activeLang === "en"
+                                ? "We continuously upload properties and source off-market options directly with Ulises & our senior advisors."
+                                : activeLang === "fr"
+                                ? "Nous ajoutons continuellement de nouveaux biens et recherchons sur mesure avec Ulises et nos conseillers."
+                                : "Subimos propiedades continuamente y buscamos opciones privadas directamente con Ulises y nuestro equipo humano."}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Recommended Live Property Cards Inside Chat */}
+                        {isBot && Array.isArray(msg.properties) && msg.properties.length > 0 && (
+                          <div className="pl-8 space-y-2" data-alejandro-property-cards="true">
+                            {msg.properties.map((p) => (
+                              <div
+                                key={p.id}
+                                className="rounded-xl bg-[#15171d] border border-luxury-gold/35 overflow-hidden flex gap-2.5 p-2"
+                              >
+                                {p.image_url && (
+                                  <img
+                                    src={p.image_url}
+                                    alt={p.title}
+                                    className="w-16 h-16 rounded-lg object-cover shrink-0 border border-white/10"
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <div className="text-[10px] font-mono font-bold text-luxury-gold truncate">
+                                    {p.code} · {p.location}
+                                  </div>
+                                  <div className="text-xs font-bold text-white leading-tight line-clamp-1">
+                                    {p.title}
+                                  </div>
+                                  <div className="text-xs font-extrabold text-luxury-gold">{p.price_display}</div>
+                                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                    <a
+                                      href={p.web_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white text-[10px] font-semibold"
+                                    >
+                                      <FaExternalLinkAlt className="text-[8px]" /> {T.viewListing}
+                                    </a>
+                                    <a
+                                      href={p.brochure_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-luxury-gold/20 border border-luxury-gold/50 text-luxury-gold hover:bg-luxury-gold hover:text-black text-[10px] font-bold"
+                                    >
+                                      <FaFilePdf className="text-[9px]" /> {T.brochurePdf}
+                                    </a>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {/* Typing / Listening Indicator */}
+                  {(isThinking || quickRecording) && (
+                    <div className="flex items-center gap-2 pl-1">
+                      <img
+                        src="/images/alejandro-concierge.jpg"
+                        alt="Alejandro"
+                        className="w-6 h-6 rounded-full object-cover border border-luxury-gold/70"
+                      />
+                      <div className="px-3 py-2 rounded-2xl bg-[#1a1c22] border border-luxury-gold/35 text-xs text-gray-200 flex items-center gap-2">
+                        {quickRecording ? (
+                          <>
+                            <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+                            <span>{T.voiceStageListening}</span>
+                          </>
+                        ) : fillerCaption ? (
+                          <>
+                            <FaVolumeUp className="text-emerald-300 shrink-0 animate-pulse" />
+                            <span className="text-emerald-100">{fillerCaption}</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="w-1.5 h-1.5 rounded-full bg-luxury-gold animate-bounce" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-luxury-gold animate-bounce [animation-delay:120ms]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-luxury-gold animate-bounce [animation-delay:240ms]" />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Contextual Quick Reply Chips */}
+                  {!isThinking && !quickRecording && quickReplies.length > 0 && !showHandoffForm && (
+                    <div className="pl-8 flex flex-wrap gap-1.5" data-alejandro-quick-replies="true">
+                      {quickReplies.map((qr) => (
+                        <button
+                          key={qr}
+                          type="button"
+                          onClick={() => sendUserText(qr)}
+                          className="px-3 py-1.5 rounded-full bg-[#16181f] border border-luxury-gold/45 text-luxury-gold hover:bg-luxury-gold hover:text-black text-[11px] font-semibold transition cursor-pointer"
+                        >
+                          {qr}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Handoff Confirmation */}
+                  {handoffResult && (
+                    <div
+                      data-ai-handoff-confirmation={handoffResult.code}
+                      className="p-3.5 rounded-xl bg-emerald-950/60 border border-emerald-400/45 text-emerald-100 text-xs space-y-2"
+                    >
+                      <div className="font-bold flex items-center gap-1.5 text-emerald-300">
+                        <FaCheckCircle /> CRM · {handoffResult.code}
+                      </div>
+                      <p className="leading-relaxed">{handoffResult.message}</p>
+                      <a
+                        href={`https://wa.me/${officialWa.digits}?text=${waFollowUpText}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] transition"
+                      >
+                        <FaWhatsapp /> {T.waBtn}
+                      </a>
+                    </div>
+                  )}
+
+                  {/* Friendly Pre-Filled Mini-Form Inside Chat */}
+                  {showHandoffForm && !handoffResult && (
+                    <form
+                      onSubmit={handleHandoffSubmit}
+                      data-ai-handoff-form="true"
+                      className="p-3.5 rounded-xl bg-[#16181f] border border-luxury-gold/55 space-y-2 text-xs shadow-lg"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold text-luxury-gold uppercase tracking-wider text-[10px]">
+                          {T.formTitle}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setShowHandoffForm(false)}
+                          className="text-gray-400 hover:text-white cursor-pointer"
+                          aria-label="Cerrar formulario"
+                        >
+                          <FaTimes />
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-gray-300">{T.formSub}</p>
+                      {handoffError && <p className="text-red-300 text-[11px]">{handoffError}</p>}
+
+                      <input
+                        type="text"
+                        required
+                        placeholder={
+                          activeLang === "en"
+                            ? "Your full name *"
+                            : activeLang === "fr"
+                            ? "Votre nom complet *"
+                            : "Tu nombre completo *"
+                        }
+                        value={profile.name}
+                        onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                        className="w-full bg-black border border-white/20 focus:border-luxury-gold rounded-lg px-2.5 py-2 text-white outline-none"
+                      />
+                      <input
+                        type="email"
+                        required
+                        placeholder={
+                          activeLang === "en"
+                            ? "Email address *"
+                            : activeLang === "fr"
+                            ? "Adresse e-mail *"
+                            : "Tu correo electrónico *"
+                        }
+                        value={profile.email}
+                        onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                        className="w-full bg-black border border-white/20 focus:border-luxury-gold rounded-lg px-2.5 py-2 text-white outline-none"
+                      />
+                      <input
+                        type="tel"
+                        placeholder={
+                          activeLang === "en"
+                            ? "WhatsApp / Phone (optional)"
+                            : activeLang === "fr"
+                            ? "WhatsApp / Téléphone (optionnel)"
+                            : "WhatsApp o teléfono (opcional)"
+                        }
+                        value={profile.phone}
+                        onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+                        className="w-full bg-black border border-white/20 focus:border-luxury-gold rounded-lg px-2.5 py-2 text-white outline-none"
+                      />
+                      <input
+                        type="text"
+                        placeholder={T.purposePlaceholder}
+                        value={profile.purpose}
+                        onChange={(e) => setProfile({ ...profile, purpose: e.target.value })}
+                        className="w-full bg-black border border-white/15 rounded-lg px-2.5 py-1.5 text-gray-200 outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          placeholder={activeLang === "en" ? "Budget (USD)" : "Presupuesto (USD)"}
+                          value={profile.budget}
+                          onChange={(e) => setProfile({ ...profile, budget: e.target.value })}
+                          className="bg-black border border-white/15 rounded-lg px-2 py-1.5 text-gray-200 outline-none"
+                        />
+                        <input
+                          type="text"
+                          placeholder={activeLang === "en" ? "Preferred zone" : "Zona"}
+                          value={profile.zone}
+                          onChange={(e) => setProfile({ ...profile, zone: e.target.value })}
+                          className="bg-black border border-white/15 rounded-lg px-2 py-1.5 text-gray-200 outline-none"
+                        />
+                      </div>
+                      <p className="text-[10px] text-amber-200/85 leading-snug">
+                        {activeLang === "en"
+                          ? "Ulises or a senior human advisor will respond within the next 24 hours based on availability."
+                          : activeLang === "fr"
+                          ? "Ulises ou un conseiller humain vous répondra sous 24 heures selon nos disponibilités."
+                          : "Ulises o un asesor humano de nuestro equipo te contestará dentro de las próximas 24 horas según disponibilidad."}
+                      </p>
+                      <button
+                        type="submit"
+                        disabled={handoffSending}
+                        data-ai-handoff-submit="true"
+                        className="w-full bg-luxury-gold text-black font-bold py-2.5 rounded-lg hover:bg-white transition-colors cursor-pointer"
+                      >
+                        {handoffSending ? T.submittingBtn : T.submitBtn}
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                {/* Input Area with Prominent Glowing Gold Mic + Instant Barge-In */}
+                <div className="p-3 bg-[#14161c] border-t border-white/10 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleQuickMicToggle}
+                      data-alejandro-mic-btn="true"
+                      title={quickRecording ? "Enviar audio ahora" : "Hablar con Alejandro"}
+                      aria-label={quickRecording ? "Enviar audio ahora" : "Hablar con Alejandro"}
+                      className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer ${
+                        quickRecording
+                          ? "bg-red-600 text-white animate-pulse shadow-[0_0_16px_rgba(220,38,38,0.65)]"
+                          : "bg-luxury-gold text-black hover:bg-white shadow-[0_0_16px_rgba(212,175,55,0.45)]"
+                      }`}
+                    >
+                      {quickRecording ? <FaStop className="text-sm" /> : <FaMicrophone className="text-base" />}
+                    </button>
+                    <input
+                      type="text"
+                      value={input}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val.trim().length > 0 && (speakingMsgId || loadingAudioMsgId)) {
+                          stopSpeaking();
+                        }
+                        setInput(val);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          sendUserText(input);
+                        }
+                      }}
+                      data-ai-assistant-input="true"
+                      placeholder={T.placeholder}
+                      className="flex-1 bg-black border border-white/15 rounded-full px-3.5 py-2.5 text-xs text-white focus:border-luxury-gold outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={isThinking || !input.trim()}
+                      onClick={() => sendUserText(input)}
+                      data-ai-assistant-send="true"
+                      className="bg-zinc-800 hover:bg-luxury-gold text-luxury-gold hover:text-black border border-luxury-gold/40 w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 disabled:opacity-40 cursor-pointer"
+                      title="Enviar mensaje"
+                      aria-label="Enviar mensaje"
+                    >
+                      <FaRegPaperPlane className="text-xs" />
+                    </button>
+                  </div>
+
+                  {/* Bottom Utility Bar: Language Switcher + Auto-Voice Toggle + WhatsApp + Advisor */}
+                  <div className="flex items-center justify-between gap-1.5 text-[10px]">
+                    <div className="flex items-center gap-1">
+                      {(["es", "en", "fr"] as LangCode[]).map((code) => (
+                        <button
+                          key={code}
+                          type="button"
+                          onClick={() => {
+                            setActiveLang(code);
+                            setLanguageConfirmed(true);
+                          }}
+                          className={`px-2 py-0.5 rounded font-bold uppercase transition cursor-pointer ${
+                            activeLang === code
+                              ? "bg-luxury-gold/25 text-luxury-gold border border-luxury-gold/50"
+                              : "text-gray-400 hover:text-white"
+                          }`}
+                        >
+                          {code}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (voiceModeAutoRead) {
+                            stopSpeaking();
+                            setVoiceModeAutoRead(false);
+                          } else {
+                            ensureUnlockedAudioEl();
+                            setVoiceModeAutoRead(true);
+                          }
+                        }}
+                        title={voiceModeAutoRead ? "Voz automática activa" : "Activar respuesta hablada"}
+                        className={`ml-1 px-1.5 py-0.5 rounded border inline-flex items-center gap-1 cursor-pointer transition ${
+                          voiceModeAutoRead
+                            ? "border-emerald-400/50 text-emerald-300 bg-emerald-950/50"
+                            : "border-white/10 text-gray-400 hover:text-luxury-gold"
+                        }`}
+                      >
+                        {voiceModeAutoRead ? <FaVolumeUp /> : <FaVolumeMute />}
+                      </button>
+                      <a
+                        href={`https://wa.me/${officialWa.digits}?text=${waFollowUpText}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-1 text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-1 font-semibold"
+                      >
+                        <FaWhatsapp className="text-xs" /> WhatsApp
+                      </a>
+                    </div>
+
+                    {!handoffResult && (
+                      <button
+                        type="button"
+                        data-ai-handoff-trigger="true"
+                        onClick={() => {
+                          stopSpeaking();
+                          setShowHandoffForm((prev) => !prev);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-luxury-gold text-black font-bold uppercase tracking-wider hover:bg-white transition cursor-pointer shrink-0"
+                      >
+                        <FaUserTie className="text-[9px]" /> {T.advisorBtn}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
