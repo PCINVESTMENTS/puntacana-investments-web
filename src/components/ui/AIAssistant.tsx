@@ -375,15 +375,13 @@ export default function AIAssistant({ lang }: { lang: string }) {
   const ttsAbortRef = useRef<AbortController | null>(null);
   const voiceAbortRef = useRef<AbortController | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recordedChunksRef = useRef<Blob[]>([]);
+  const activeRecorderSessionRef = useRef<{ recorder: MediaRecorder; markDiscarded: () => void } | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const vadTimerRef = useRef<number | null>(null);
   const recorderMimeRef = useRef<string>("");
   const voiceCallActiveRef = useRef<boolean>(false);
   const voiceMutedRef = useRef<boolean>(false);
-  const discardNextRecordingRef = useRef<boolean>(false);
   const interruptedPrevRef = useRef<boolean>(false);
   const fillerIndexRef = useRef<number>(0);
   const fillerPlayingRef = useRef<boolean>(false);
@@ -464,16 +462,20 @@ export default function AIAssistant({ lang }: { lang: string }) {
   const stopActiveRecorder = useCallback(
     (discard: boolean) => {
       clearVadTimer();
-      discardNextRecordingRef.current = discard;
-      const rec = mediaRecorderRef.current;
-      if (rec && rec.state !== "inactive") {
-        try {
-          rec.stop();
-        } catch {
-          // non-blocking
+      const sess = activeRecorderSessionRef.current;
+      activeRecorderSessionRef.current = null;
+      if (sess) {
+        if (discard) {
+          sess.markDiscarded();
+        }
+        if (sess.recorder.state !== "inactive") {
+          try {
+            sess.recorder.stop();
+          } catch {
+            // non-blocking
+          }
         }
       }
-      mediaRecorderRef.current = null;
       setQuickRecording(false);
     },
     [clearVadTimer]
@@ -730,7 +732,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
   // 3) /api/alejandro/speak (~2s -> Umbriel voice playback + hands-free next turn!)
   const submitRecordedVoiceBlob = useCallback(
     async (blob: Blob, continueHandsFreeLoop: boolean) => {
-      if (!blob || blob.size < 650) {
+      if (!blob || blob.size < 2200) {
         if (continueHandsFreeLoop && voiceCallActiveRef.current && !voiceMutedRef.current) {
           setTimeout(() => beginListeningTurnRef.current?.(true), 250);
         } else {
@@ -941,8 +943,8 @@ export default function AIAssistant({ lang }: { lang: string }) {
 
       const mime = pickSupportedRecorderMime();
       recorderMimeRef.current = mime;
-      recordedChunksRef.current = [];
-      discardNextRecordingRef.current = false;
+      const localChunks: Blob[] = [];
+      let discarded = false;
 
       let recorder: MediaRecorder;
       try {
@@ -951,26 +953,33 @@ export default function AIAssistant({ lang }: { lang: string }) {
         recorder = new MediaRecorder(stream);
       }
 
+      const sessionObj = {
+        recorder,
+        markDiscarded: () => {
+          discarded = true;
+        },
+      };
+
       recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) {
-          recordedChunksRef.current.push(ev.data);
+        if (!discarded && ev.data && ev.data.size > 0) {
+          localChunks.push(ev.data);
         }
       };
 
       recorder.onstop = () => {
-        clearVadTimer();
-        setQuickRecording(false);
-        const shouldDiscard = discardNextRecordingRef.current;
-        const chunks = recordedChunksRef.current;
-        recordedChunksRef.current = [];
-        if (shouldDiscard || chunks.length === 0) {
+        if (activeRecorderSessionRef.current === sessionObj) {
+          activeRecorderSessionRef.current = null;
+          clearVadTimer();
+          setQuickRecording(false);
+        }
+        if (discarded || localChunks.length === 0) {
           if (!voiceCallActiveRef.current) {
             releaseMicrophoneStream();
           }
           return;
         }
         const blobType = recorder.mimeType || recorderMimeRef.current || "audio/webm";
-        const blob = new Blob(chunks, { type: blobType });
+        const blob = new Blob(localChunks, { type: blobType });
         const keepLoop = voiceCallActiveRef.current;
         if (!keepLoop) {
           releaseMicrophoneStream();
@@ -978,7 +987,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
         submitRecordedVoiceBlob(blob, keepLoop);
       };
 
-      mediaRecorderRef.current = recorder;
+      activeRecorderSessionRef.current = sessionObj;
       recorder.start(250);
       setVoicePhase("listening");
       if (!voiceCallActiveRef.current) {
