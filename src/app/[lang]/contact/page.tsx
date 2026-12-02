@@ -41,6 +41,7 @@ import Navbar from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import Hero from '@/components/home/Hero';
 import { FaPhone, FaEnvelope, FaMapMarkerAlt, FaWhatsapp, FaInstagram, FaLinkedin } from 'react-icons/fa';
+import { fetchOfficialWhatsAppContact } from '@/lib/officialWhatsApp';
 
 export default async function ContactPage({
     params,
@@ -51,7 +52,10 @@ export default async function ContactPage({
 }) {
     const { lang } = await params;
     const { subject } = await searchParams;
-    const dict = await getDictionary(lang);
+    const [dict, officialWa] = await Promise.all([
+        getDictionary(lang),
+        fetchOfficialWhatsAppContact(),
+    ]);
 
     return (
         <main className="min-h-screen bg-primary-black">
@@ -133,7 +137,8 @@ export default async function ContactPage({
                         {/* Quick Actions */}
                         <div className="pt-8 border-t border-zinc-800 flex flex-wrap gap-4">
                             <a
-                                href="https://wa.me/18294084322"
+                                href={officialWa.wa_url}
+                                data-official-whatsapp-link="true"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-3 bg-green-600/10 text-green-500 px-6 py-3 rounded-full border border-green-500/20 hover:bg-green-600 hover:text-white transition-all"

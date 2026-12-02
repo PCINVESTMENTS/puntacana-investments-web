@@ -3,6 +3,7 @@
 import { FaPhoneAlt, FaEnvelope, FaMapMarkerAlt } from "react-icons/fa";
 import { ScrollReveal } from "../ui/ScrollReveal";
 import ContactForm from "@/components/contact/ContactForm";
+import { useOfficialWhatsApp } from "@/components/layout/SiteConfigContext";
 
 interface ContactSectionProps {
     dict: {
@@ -34,6 +35,7 @@ interface ContactSectionProps {
 }
 
 export function ContactSection({ dict, lang = 'es' }: ContactSectionProps) {
+    const officialWa = useOfficialWhatsApp();
     // Reusing the same verified ContactForm component
     return (
         <section id="contact" className="pt-8 pb-10 lg:pt-12 lg:pb-24 bg-primary-black relative overflow-hidden">
@@ -66,7 +68,7 @@ export function ContactSection({ dict, lang = 'es' }: ContactSectionProps) {
                                     <div>
                                         <h4 className="text-white font-bold uppercase tracking-wider text-sm mb-1">{dict.info.phone}</h4>
                                         <p className="text-gray-400 group-hover:text-white transition-colors">
-                                            <a href="tel:+18294084322" className="text-luxury-gold hover:text-white transition-colors">+1 (829) 408-4322</a>
+                                            <a href={`tel:${officialWa.e164}`} className="text-luxury-gold hover:text-white transition-colors">{officialWa.display}</a>
                                             <span className="mx-2 text-luxury-gold">/</span>
                                             <a href="tel:+18298044322" className="text-luxury-gold hover:text-white transition-colors">+1 (829) 804-4322</a>
                                         </p>

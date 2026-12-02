@@ -14,6 +14,7 @@ import {
     upsertSandboxMonitoringRequest,
 } from '@/lib/localSandbox';
 import {
+    buildVipAlertsOptInBlock,
     normalizeLang,
     PCI_CLIENT_FROM,
     PCI_TEAM_FROM,
@@ -494,6 +495,14 @@ Fecha Entrega: ${date || 'N/A'}`;
                                 <a href="https://calendly.com/ulisespp9/30min" style="display: inline-block; background-color: #c9ae5d; color: #000000; padding: 12px 24px; text-decoration: none; border-radius: 2px; font-weight: bold; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px;">${buttonText}</a>
                             </p>
                         </div>
+                        ${buildVipAlertsOptInBlock({
+                            email,
+                            name,
+                            phone,
+                            lang: normalizeLang(lang, 'es'),
+                            source: 'monitoring',
+                            profile: 'investment',
+                        })}
                     </div>
                     <div style="background-color: #111111; padding: 30px; text-align: center; border-top: 1px solid #333333;">
                         <p style="margin: 0; font-size: 14px; color: #c9ae5d; font-weight: bold; text-transform: uppercase; letter-spacing: 2px;">Punta Cana Investments</p>

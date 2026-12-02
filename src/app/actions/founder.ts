@@ -10,7 +10,7 @@ import {
     recordLocalServerOutboundEvent,
     upsertSandboxFounderLead,
 } from '@/lib/localSandbox';
-import { normalizeLang, PCI_CLIENT_FROM, PCI_TEAM_FROM, resolveExecutionPolicy } from '@/lib/formEmails';
+import { buildVipAlertsOptInBlock, normalizeLang, PCI_CLIENT_FROM, PCI_TEAM_FROM, resolveExecutionPolicy } from '@/lib/formEmails';
 import { evaluateFormAntispam, extractAntispamFromFormData } from '@/lib/formSecurity';
 
 let _resendClient: Resend | null = null;
@@ -271,6 +271,14 @@ export async function submitFounderForm(prevState: Record<string, any>, formData
                         <p style="font-size: 14px; line-height: 1.6; color: #a0a0a0; margin-bottom: 20px; font-style: italic;">
                             Nota: Por favor verifica tu bandeja de Spam o Correo no deseado para asegurar que recibes nuestras futuras comunicaciones.
                         </p>
+                        ${buildVipAlertsOptInBlock({
+                            email,
+                            name,
+                            phone,
+                            lang: normalizeLang(lang, 'es'),
+                            source: 'founder',
+                            profile: 'investment',
+                        })}
                     </div>
                     <div style="background-color: #111111; padding: 30px; text-align: center; border-top: 1px solid #333333;">
                         <p style="margin: 0; font-size: 14px; color: #c9ae5d; font-weight: bold; text-transform: uppercase; letter-spacing: 2px;">Punta Cana Investments</p>

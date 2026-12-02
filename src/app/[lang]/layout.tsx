@@ -91,6 +91,7 @@ import {
   getCleanPreviewFlags,
   isLocalSandboxEnabled,
 } from "@/lib/localSandbox";
+import { fetchOfficialWhatsAppContact } from "@/lib/officialWhatsApp";
 
 import Script from "next/script";
 import { LocalBusinessSchema } from "@/components/seo/LocalBusinessSchema";
@@ -110,6 +111,8 @@ export default async function RootLayout({
   const localSandbox = isLocalSandboxEnabled();
   const cleanPreview = await getCleanPreviewFlags();
   const phase8Config = await fetchLocalSandboxPhase8(cleanPreview);
+  const officialWhatsApp = await fetchOfficialWhatsAppContact();
+  const mergedSiteConfig = { ...(phase8Config || {}), official_whatsapp: officialWhatsApp };
   const sandboxCatalog = localSandbox ? await fetchLocalSandboxCatalog(cleanPreview) : null;
   const availableFavoriteSlugs = sandboxCatalog
     ? sandboxCatalog.properties
@@ -158,7 +161,7 @@ export default async function RootLayout({
           </noscript>
         )}
 
-        <SiteConfigProvider config={phase8Config}>
+        <SiteConfigProvider config={mergedSiteConfig}>
           <FavoritesProvider availableSlugs={availableFavoriteSlugs}>
             <CompareProvider>
               <LocalBusinessSchema lang={lang} />

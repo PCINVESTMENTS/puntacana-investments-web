@@ -11,6 +11,7 @@ import { useCompare } from "@/components/property/CompareContext";
 import { useFavorites } from "@/components/property/FavoritesContext";
 import FavoriteButton from "@/components/property/FavoriteButton";
 import PropertyCardCarousel from "@/components/property/PropertyCardCarousel";
+import BrochureVipDownloadButton from "@/components/property/BrochureVipDownloadButton";
 import { getRentalPricingSummary } from "@/lib/propertyPricing";
 
 interface PropertyListingsProps {
@@ -555,7 +556,7 @@ function PropertyListingsContent({
                                             href={`/${lang}/properties/${typeof prop.slug === 'object' && prop.slug !== null ? (prop.slug as any).current : prop.slug}`}
                                             className="flex-grow flex flex-col"
                                         >
-                                            <div className="p-8 relative flex-grow flex flex-col">
+                                            <div className="p-8 pb-4 relative flex-grow flex flex-col">
                                                 {/* Commercial Stage / Pre-Construction / En Planos / Pre-Sales / Resale Badge */}
                                                 {(() => {
                                                     const disp = ((prop as any)?.display || (prop as any)?.specs?.display || {}) as Record<string, any>;
@@ -652,30 +653,39 @@ function PropertyListingsContent({
                                                         .trim()}
                                                 </p>
 
-                                                <div className="flex justify-between items-center border-t border-white/10 pt-4 mt-auto">
-                                                    <div className="flex space-x-4 text-gray-400 text-xs">
-                                                        {prop.beds > 0 && (
-                                                            <span className="flex items-center gap-1">
-                                                                <FaBed aria-hidden="true" /> {prop.beds}
-                                                            </span>
-                                                        )}
-                                                        {prop.baths > 0 && (
-                                                            <span className="flex items-center gap-1">
-                                                                <FaBath aria-hidden="true" /> {prop.baths}
-                                                            </span>
-                                                        )}
+                                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 pt-4 mt-auto text-gray-400 text-xs">
+                                                    {prop.beds > 0 && (
                                                         <span className="flex items-center gap-1">
-                                                            <FaRulerCombined aria-hidden="true" /> {prop.area} m² <span className="text-gray-500">/</span> {Math.round(prop.area * 10.764)} ft²
+                                                            <FaBed aria-hidden="true" /> {prop.beds}
                                                         </span>
-                                                    </div>
-                                                    <span
-                                                        className="text-luxury-gold uppercase text-xs font-bold tracking-widest group-hover:text-white transition-colors flex items-center p-2 -mr-2"
-                                                    >
-                                                        {dict.viewDetails} <FaArrowRight aria-hidden="true" className="ml-2 text-[10px]" />
+                                                    )}
+                                                    {prop.baths > 0 && (
+                                                        <span className="flex items-center gap-1">
+                                                            <FaBath aria-hidden="true" /> {prop.baths}
+                                                        </span>
+                                                    )}
+                                                    <span className="flex items-center gap-1">
+                                                        <FaRulerCombined aria-hidden="true" /> {prop.area} m² <span className="text-gray-500">/</span> {Math.round(prop.area * 10.764)} ft²
                                                     </span>
                                                 </div>
                                             </div>
                                         </Link>
+
+                                        <div className="px-8 pb-6 pt-3 border-t border-white/5 flex items-center justify-between gap-3">
+                                            <BrochureVipDownloadButton
+                                                propertySlug={typeof prop.slug === 'object' && prop.slug !== null ? (prop.slug as any).current : prop.slug}
+                                                propertyTitle={getLocalizedTitle(prop, lang)}
+                                                propertyCode={(prop as any).internal_code || undefined}
+                                                lang={lang}
+                                                variant="card"
+                                            />
+                                            <Link
+                                                href={`/${lang}/properties/${typeof prop.slug === 'object' && prop.slug !== null ? (prop.slug as any).current : prop.slug}`}
+                                                className="text-luxury-gold uppercase text-xs font-bold tracking-widest hover:text-white transition-colors flex items-center py-1.5 shrink-0"
+                                            >
+                                                {dict.viewDetails} <FaArrowRight aria-hidden="true" className="ml-2 text-[10px]" />
+                                            </Link>
+                                        </div>
                                     </div>
                                 </ScrollReveal>
                             ))

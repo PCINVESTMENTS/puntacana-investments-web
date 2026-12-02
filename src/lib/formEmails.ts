@@ -382,6 +382,86 @@ function escHtml(value: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
+export function buildVipAlertsOptInUrl(params: {
+  email: string;
+  name?: string;
+  phone?: string;
+  lang: SupportedLang;
+  source: "brochure_vip" | "contact" | "off_market" | "fly_and_buy" | "founder" | "monitoring" | "kyc" | "newsletter";
+  profile?: "all" | "residential" | "investment" | "pre_construction" | "luxury_villa" | "commercial_hotel" | "rental";
+  ptype?: string;
+  loc?: string;
+  prop?: string;
+  siteOrigin?: string;
+}): string {
+  const origin = (params.siteOrigin || resolveSiteOrigin()).replace(/\/+$/, "");
+  const qs = new URLSearchParams({
+    action: "subscribe",
+    email: String(params.email || "").trim().toLowerCase(),
+    source: params.source,
+    profile: params.profile || "all",
+  });
+  if (params.name && params.name.trim()) qs.set("name", params.name.trim().slice(0, 120));
+  if (params.phone && params.phone.trim()) qs.set("phone", params.phone.trim().slice(0, 40));
+  if (params.ptype && params.ptype.trim()) qs.set("ptype", params.ptype.trim().toLowerCase());
+  if (params.loc && params.loc.trim()) qs.set("loc", params.loc.trim().slice(0, 80));
+  if (params.prop && params.prop.trim()) qs.set("prop", params.prop.trim().slice(0, 40));
+  return `${origin}/${params.lang}/vip-alerts?${qs.toString()}`;
+}
+
+export function buildVipAlertsOptInBlock(params: {
+  email: string;
+  name?: string;
+  phone?: string;
+  lang: SupportedLang;
+  source: "brochure_vip" | "contact" | "off_market" | "fly_and_buy" | "founder" | "monitoring" | "kyc" | "newsletter";
+  profile?: "all" | "residential" | "investment" | "pre_construction" | "luxury_villa" | "commercial_hotel" | "rental";
+  ptype?: string;
+  loc?: string;
+  prop?: string;
+  siteOrigin?: string;
+}): string {
+  if (!params.email || !params.email.includes("@")) return "";
+  const url = buildVipAlertsOptInUrl(params);
+  const copy =
+    params.lang === "en"
+      ? {
+          eyebrow: "EARLY ACCESS · VIP LIST",
+          title: "Want early access to our newest properties & exclusive launches?",
+          desc: "Activate with 1 click and receive only curated opportunities matching your profile — each with its VIP PDF Brochure ready to download. Zero spam, pause anytime.",
+          cta: "Yes, send me matching new properties →",
+        }
+      : params.lang === "fr"
+      ? {
+          eyebrow: "ACCÈS PRIORITAIRE · LISTE VIP",
+          title: "Souhaitez-vous recevoir nos nouvelles propriétés en avant-première ?",
+          desc: "Activez en 1 clic et recevez uniquement des opportunités adaptées à votre profil — avec leur Brochure PDF VIP prête à télécharger. Zéro spam, résiliable à tout moment.",
+          cta: "Oui, recevoir les nouvelles propriétés →",
+        }
+      : {
+          eyebrow: "ACCESO ANTICIPADO · LISTA VIP",
+          title: "¿Quieres recibir primero nuestras nuevas propiedades y lanzamientos?",
+          desc: "Actívalo en 1 solo clic y te enviaremos únicamente oportunidades compatibles con tu perfil — cada una con su Brochure PDF VIP listo para descargar. Sin spam y puedes pausarlo cuando quieras.",
+          cta: "Sí, enviarme nuevas propiedades exclusivas →",
+        };
+  return `
+    <div style="background: linear-gradient(135deg, #161410 0%, #101114 100%); border: 1px solid #c9ae5d; border-radius: 8px; padding: 22px 20px; margin: 24px 0 6px 0; text-align: center;">
+      <p style="margin: 0 0 6px 0; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #c9ae5d;">
+        ${escHtml(copy.eyebrow)}
+      </p>
+      <p style="margin: 0 0 10px 0; font-size: 16px; font-weight: 700; color: #ffffff; line-height: 1.35;">
+        ${escHtml(copy.title)}
+      </p>
+      <p style="margin: 0 0 16px 0; font-size: 13px; color: #d4d4d8; line-height: 1.55;">
+        ${escHtml(copy.desc)}
+      </p>
+      <a href="${escHtml(url)}" style="display: inline-block; background-color: #c9ae5d; color: #000000; padding: 12px 22px; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 13px; letter-spacing: 0.4px;">
+        ${escHtml(copy.cta)}
+      </a>
+    </div>
+  `;
+}
+
 export function wrapBrandedHtml(title: string, innerHtml: string, footerSlogan: string): string {
   return `<html>
   <body style="font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #000000; color: #ffffff; max-width: 640px; margin: 0 auto; padding: 0;">
@@ -930,6 +1010,18 @@ export function buildPropertyOrHotelEmails(input: PropertyOrHotelEmailInput): {
         <p style="margin: 0 0 12px 0; color: #ffffff; font-size: 14px;"><strong>${escHtml(clientCopy.speedUpTitle)}</strong><br/>${escHtml(clientCopy.speedUpText)}</p>
         <p style="margin: 0;"><a href="${PCI_CALENDLY_URL}" style="display: inline-block; background-color: #c9ae5d; color: #000000; padding: 10px 20px; text-decoration: none; border-radius: 2px; font-weight: bold; font-size: 13px; text-transform: uppercase;">${escHtml(clientCopy.buttonText)}</a></p>
       </div>
+      ${buildVipAlertsOptInBlock({
+        email,
+        name,
+        phone,
+        lang,
+        source: "contact",
+        profile: isHotel ? "commercial_hotel" : property?.type === "villa" ? "luxury_villa" : "residential",
+        ptype: property?.type ? String(property.type).toLowerCase() : "",
+        loc: String((property as any)?.locationLabel || (property as any)?.location || ""),
+        prop: permanentCode,
+        siteOrigin: cleanOrigin,
+      })}
     `,
     clientCopy.slogan
   );
@@ -1120,6 +1212,15 @@ export function buildOffMarketEmails(input: OffMarketEmailInput): {
         <p style="margin: 0 0 12px 0; color: #ffffff; font-size: 14px;"><strong>${escHtml(clientCopy.speedUpTitle)}</strong><br/>${escHtml(clientCopy.speedUpText)}</p>
         <p style="margin: 0;"><a href="${PCI_CALENDLY_URL}" style="display: inline-block; background-color: #c9ae5d; color: #000000; padding: 10px 20px; text-decoration: none; border-radius: 2px; font-weight: bold; font-size: 13px; text-transform: uppercase;">${escHtml(clientCopy.buttonText)}</a></p>
       </div>
+      ${buildVipAlertsOptInBlock({
+        email,
+        name,
+        phone,
+        lang,
+        source: "off_market",
+        profile: tab === "hoteles" ? "commercial_hotel" : "investment",
+        loc: regions[0] || "",
+      })}
     `,
     clientCopy.slogan
   );
@@ -1323,6 +1424,14 @@ export function buildFlyAndBuyEmails(input: FlyAndBuyEmailInput): {
         <p style="margin: 0 0 12px 0; color: #ffffff; font-size: 14px;"><strong>${escHtml(clientCopy.speedUpTitle)}</strong><br/>${escHtml(clientCopy.speedUpText)}</p>
         <p style="margin: 0;"><a href="${PCI_CALENDLY_URL}" style="display: inline-block; background-color: #c9ae5d; color: #000000; padding: 10px 20px; text-decoration: none; border-radius: 2px; font-weight: bold; font-size: 13px; text-transform: uppercase;">${escHtml(clientCopy.buttonText)}</a></p>
       </div>
+      ${buildVipAlertsOptInBlock({
+        email,
+        name,
+        phone,
+        lang,
+        source: "fly_and_buy",
+        profile: "residential",
+      })}
     `,
     clientCopy.slogan
   );
@@ -1493,6 +1602,14 @@ export function buildKycEmails(input: KycEmailInput): {
         <span style="display: block; font-size: 12px; color: #cccccc; margin-top: 6px;">${escHtml(clientCopy.typeLabel)}: ${escHtml(localizedType)}</span>
       </div>
       <p style="font-size: 15px; line-height: 1.6; color: #e0e0e0;">${escHtml(clientCopy.body)}</p>
+      ${buildVipAlertsOptInBlock({
+        email: clientEmail,
+        name: cleanName,
+        phone: cleanPhone,
+        lang,
+        source: "kyc",
+        profile: "investment",
+      })}
     `,
     clientCopy.footer
   );

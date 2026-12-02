@@ -13,6 +13,7 @@ import {
     recordCloudStagingOutboxEvent,
 } from '@/lib/localSandbox';
 import {
+    buildVipAlertsOptInBlock,
     generateReferenceCode,
     normalizeLang,
     PCI_CLIENT_FROM,
@@ -137,7 +138,17 @@ function buildNewsletterEmails(params: {
         clientEmail: {
             from: PCI_CLIENT_FROM,
             subject: clientSubject,
-            html: wrapBrandedHtml(clientTitle, clientBody, 'Punta Cana Investments · Luxury Real Estate'),
+            html: wrapBrandedHtml(
+                clientTitle,
+                clientBody +
+                    buildVipAlertsOptInBlock({
+                        email: params.email,
+                        lang: params.lang,
+                        source: 'newsletter',
+                        profile: 'all',
+                    }),
+                'Punta Cana Investments · Luxury Real Estate'
+            ),
         },
     };
 }

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import { FaBed, FaBath, FaRulerCombined, FaCheck, FaArrowLeft, FaWhatsapp } from "react-icons/fa";
+import BrochureVipDownloadButton from "@/components/property/BrochureVipDownloadButton";
 import nextDynamic from "next/dynamic";
 import Navbar from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -32,6 +33,7 @@ import { urlFor } from "@/sanity/lib/image";
 import { PROPERTY_BY_SLUG_QUERY } from "@/sanity/lib/queries";
 import { Property, properties } from "@/data/properties";
 import { fetchLocalSandboxPropertyBySlug, getPhase4BackendBaseUrl, isLocalSandboxEnabled } from "@/lib/localSandbox";
+import { fetchOfficialWhatsAppContact } from "@/lib/officialWhatsApp";
 
 interface PublicPropertySeoPayload {
     property_found?: boolean;
@@ -710,7 +712,10 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
     }
 
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.puntacanainvestmentsrd.com';
-    const seoPayload = await fetchPublicPropertySeo(property.slug || slug, lang);
+    const [seoPayload, officialWa] = await Promise.all([
+        fetchPublicPropertySeo(property.slug || slug, lang),
+        fetchOfficialWhatsAppContact(),
+    ]);
     const jsonLd = generateJsonLd(property, lang, baseUrl, seoPayload);
     const formatPrice = (price: number) => {
         if (price === 0) {
@@ -829,7 +834,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                     {property.locationLabel}
                                 </p>
                             </div>
-                            <div className="text-left md:text-right" data-detail-pricing="true">
+                            <div className="text-left md:text-right flex flex-col items-start md:items-end gap-4" data-detail-pricing="true">
                                 {(() => {
                                     const pricing = getRentalPricingSummary(property as any, lang);
                                     if (pricing.isRent) {
@@ -864,6 +869,15 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                         </p>
                                     );
                                 })()}
+                                <div className="w-full sm:w-auto">
+                                    <BrochureVipDownloadButton
+                                        propertySlug={property.slug}
+                                        propertyTitle={translatedTitle}
+                                        propertyCode={(property as any).internal_code || undefined}
+                                        lang={lang}
+                                        variant="hero"
+                                    />
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -949,9 +963,18 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                         {/* Gallery Section */}
                         {galleryImages.length > 0 && (
                             <div>
-                                <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider">
-                                    {lang === 'en' ? 'Gallery' : lang === 'fr' ? 'Galerie' : 'Galería'}
-                                </h2>
+                                <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+                                    <h2 className="text-2xl font-serif font-bold text-luxury-gold uppercase tracking-wider">
+                                        {lang === 'en' ? 'Gallery' : lang === 'fr' ? 'Galerie' : 'Galería'}
+                                    </h2>
+                                    <BrochureVipDownloadButton
+                                        propertySlug={property.slug}
+                                        propertyTitle={translatedTitle}
+                                        propertyCode={(property as any).internal_code || undefined}
+                                        lang={lang}
+                                        variant="gallery"
+                                    />
+                                </div>
                                 <PropertyGallery images={galleryImages} alts={customGalleryAlts} />
                             </div>
                         )}
@@ -1139,9 +1162,18 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                 })}
                             />
 
-                            <div className="mt-8 text-center pt-8 border-t border-white/10">
+                            <div className="mt-6 pt-6 border-t border-white/10">
+                                <BrochureVipDownloadButton
+                                    propertySlug={property.slug}
+                                    propertyTitle={translatedTitle}
+                                    propertyCode={(property as any).internal_code || undefined}
+                                    lang={lang}
+                                />
+                            </div>
+
+                            <div className="mt-6 text-center pt-6 border-t border-white/10">
                                 <p className="text-sm text-gray-300 font-medium mb-4">WhatsApp:</p>
-                                <a href="https://wa.me/18294084322" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 text-green-500 hover:text-green-400 font-bold text-lg transition-colors min-h-[48px]">
+                                <a href={officialWa.wa_url} data-official-whatsapp-link="true" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 text-green-500 hover:text-green-400 font-bold text-lg transition-colors min-h-[48px]">
                                     <FaWhatsapp aria-hidden="true" className="text-2xl" /> {lang === 'en' ? 'Direct Chat' : lang === 'fr' ? 'Chat Direct' : 'Chat Directo'}
                                 </a>
                             </div>
