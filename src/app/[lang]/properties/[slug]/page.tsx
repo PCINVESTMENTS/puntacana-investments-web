@@ -31,7 +31,56 @@ import { client } from "@/sanity/lib/client";
 import { urlFor } from "@/sanity/lib/image";
 import { PROPERTY_BY_SLUG_QUERY } from "@/sanity/lib/queries";
 import { Property, properties } from "@/data/properties";
-import { fetchLocalSandboxPropertyBySlug, isLocalSandboxEnabled } from "@/lib/localSandbox";
+import { fetchLocalSandboxPropertyBySlug, getPhase4BackendBaseUrl, isLocalSandboxEnabled } from "@/lib/localSandbox";
+
+interface PublicPropertySeoPayload {
+    property_found?: boolean;
+    property_code?: string;
+    slug?: string;
+    language?: string;
+    featured_video?: {
+        asset_id: string;
+        title: string;
+        description: string;
+        content_url: string;
+        thumbnail_url: string;
+        duration_seconds: number;
+        duration_iso: string;
+        aspect_ratio: string;
+        language: string;
+        upload_date: string;
+        explicitly_featured?: boolean;
+    } | null;
+    faq_items?: { q: string; a: string }[];
+    organization?: {
+        name: string;
+        url: string;
+        telephone: string;
+        areaServed: string;
+    };
+}
+
+async function fetchPublicPropertySeo(slug: string, lang: string): Promise<PublicPropertySeoPayload | null> {
+    const backendBase = (
+        getPhase4BackendBaseUrl() ||
+        process.env.NEXT_PUBLIC_API_URL ||
+        ""
+    ).trim().replace(/\/+$/, "");
+    if (!backendBase || !slug) return null;
+    try {
+        const res = await fetch(
+            `${backendBase}/api/marketing/public/property-seo/?slug=${encodeURIComponent(slug)}&lang=${encodeURIComponent(lang)}`,
+            {
+                cache: "no-store",
+                signal: AbortSignal.timeout(2500),
+            }
+        );
+        if (!res.ok) return null;
+        return (await res.json()) as PublicPropertySeoPayload;
+    } catch {
+        return null;
+    }
+}
 
 // Helper to map Sanity data to our app's Property interface
 function translatePropertyTitle(title: string, lang: string) {
@@ -407,8 +456,13 @@ function getPropertyEntitySchemaType(type: string, title: string = "", slug: str
     return 'Place';
 }
 
-// Helper for JSON-LD - Separates RealEstateListing (web page/listing) from mainEntity (physical property)
-function generateJsonLd(property: Property, lang: string, baseUrl: string) {
+// Helper for JSON-LD - Emits @graph with RealEstateListing, RealEstateAgent Organization, VideoObject (Studio/Property video), and verified FAQPage for SEO + GEO
+function generateJsonLd(
+    property: Property,
+    lang: string,
+    baseUrl: string,
+    seoPayload?: PublicPropertySeoPayload | null
+) {
     const rawDesc = property.description?.[lang as 'en' | 'es' | 'fr'] 
         || property.description?.['es'] 
         || property.description?.['en'] 
@@ -546,8 +600,7 @@ function generateJsonLd(property: Property, lang: string, baseUrl: string) {
         }
     };
 
-    return {
-        '@context': 'https://schema.org',
+    const listingNode: Record<string, any> = {
         '@type': 'RealEstateListing',
         '@id': `${listingUrl}#listing`,
         url: listingUrl,
@@ -555,6 +608,56 @@ function generateJsonLd(property: Property, lang: string, baseUrl: string) {
         description: cleanDesc ? (cleanDesc.length > 250 ? cleanDesc.slice(0, 250) + '...' : cleanDesc) : localizedTitle,
         mainEntity: propertyEntity,
         offers: offer
+    };
+
+    const orgNode: Record<string, any> = {
+        '@type': 'RealEstateAgent',
+        '@id': `${baseUrl}/#organization`,
+        name: seoPayload?.organization?.name || 'Punta Cana Investments',
+        url: seoPayload?.organization?.url || baseUrl,
+        telephone: seoPayload?.organization?.telephone || '+1-829-408-4322',
+        areaServed: seoPayload?.organization?.areaServed || 'Punta Cana, Cap Cana, Bávaro, Miches, Dominican Republic',
+    };
+
+    const graph: Record<string, any>[] = [listingNode, orgNode];
+
+    const fv = seoPayload?.featured_video;
+    const effectiveVideoUrl = (fv?.content_url || property.videoUrl || '').trim();
+    if (effectiveVideoUrl) {
+        graph.push({
+            '@type': 'VideoObject',
+            '@id': `${listingUrl}#video`,
+            name: fv?.title || `${localizedTitle} — Video Tour`,
+            description: (fv?.description || cleanDesc || localizedTitle).slice(0, 300),
+            thumbnailUrl: fv?.thumbnail_url || property.image || `${baseUrl}/og-image.jpg`,
+            contentUrl: effectiveVideoUrl,
+            embedUrl: listingUrl,
+            uploadDate: fv?.upload_date || new Date().toISOString(),
+            ...(fv?.duration_iso ? { duration: fv.duration_iso } : {}),
+            inLanguage: fv?.language || lang,
+            publisher: { '@id': `${baseUrl}/#organization` },
+        });
+    }
+
+    const faqs = Array.isArray(seoPayload?.faq_items) ? seoPayload!.faq_items!.filter((f) => f && f.q && f.a) : [];
+    if (faqs.length > 0) {
+        graph.push({
+            '@type': 'FAQPage',
+            '@id': `${listingUrl}#faq`,
+            mainEntity: faqs.map((item) => ({
+                '@type': 'Question',
+                name: item.q,
+                acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: item.a,
+                },
+            })),
+        });
+    }
+
+    return {
+        '@context': 'https://schema.org',
+        '@graph': graph,
     };
 }
 
@@ -607,7 +710,8 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
     }
 
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.puntacanainvestmentsrd.com';
-    const jsonLd = generateJsonLd(property, lang, baseUrl);
+    const seoPayload = await fetchPublicPropertySeo(property.slug || slug, lang);
+    const jsonLd = generateJsonLd(property, lang, baseUrl, seoPayload);
     const formatPrice = (price: number) => {
         if (price === 0) {
             return lang === 'en' ? 'Price on Request' : lang === 'fr' ? 'Prix sur Demande' : 'Precio a Consultar';
@@ -860,7 +964,9 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                             const showVirtualTour = typeof disp.show_virtual_tour === 'boolean' ? disp.show_virtual_tour : legacyShow;
                             const normalizeLocalDemoUrl = (raw?: string | null) =>
                                 raw ? String(raw).replace(/^https?:\/\/(?:127\.0\.0\.1|localhost):\d+(\/demo-media\/)/i, '$1') : '';
-                            const resolvedVideoUrl = normalizeLocalDemoUrl(property.videoUrl);
+                            const studioFeaturedVideo = seoPayload?.featured_video?.content_url ? seoPayload.featured_video : null;
+                            const resolvedVideoUrl = normalizeLocalDemoUrl(property.videoUrl) || (studioFeaturedVideo?.content_url || '');
+                            const resolvedVideoPoster = !property.videoUrl && studioFeaturedVideo?.thumbnail_url ? studioFeaturedVideo.thumbnail_url : undefined;
                             const resolvedTourUrl = normalizeLocalDemoUrl(property.virtualTourUrl);
                             const renderVideo = Boolean(showVideo && resolvedVideoUrl);
                             const renderTour = Boolean(showVirtualTour && resolvedTourUrl);
@@ -868,11 +974,21 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                             return (
                                 <div className={`grid grid-cols-1 ${renderVideo && renderTour ? 'md:grid-cols-2' : ''} gap-8`}>
                                     {renderVideo && (
-                                        <div data-property-video-block="true">
-                                            <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider">
-                                                Video Tour
-                                            </h2>
-                                            <VideoPlayer url={resolvedVideoUrl} title="Video Tour" />
+                                        <div
+                                            data-property-video-block="true"
+                                            data-studio-featured-video={!property.videoUrl && studioFeaturedVideo ? "true" : "false"}
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+                                                <h2 className="text-2xl font-serif font-bold text-luxury-gold uppercase tracking-wider">
+                                                    Video Tour
+                                                </h2>
+                                                {!property.videoUrl && studioFeaturedVideo && (
+                                                    <span className="text-[11px] uppercase tracking-widest px-2.5 py-1 rounded border border-luxury-gold/40 bg-luxury-gold/10 text-luxury-gold">
+                                                        {lang === 'en' ? 'Official Studio Presentation' : lang === 'fr' ? 'Présentation Officielle Studio' : 'Presentación Oficial PCI'}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <VideoPlayer url={resolvedVideoUrl} title={studioFeaturedVideo?.title || "Video Tour"} poster={resolvedVideoPoster} />
                                         </div>
                                     )}
                                     {renderTour && (
@@ -938,6 +1054,36 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                 ))}
                             </div>
                         </div>
+                        )}
+
+                        {/* Verified Zero-Invention FAQ Section (SEO + GEO AI Citations) */}
+                        {Array.isArray(seoPayload?.faq_items) && seoPayload.faq_items.length > 0 && (
+                            <section data-property-faq-section="true" className="pt-4">
+                                <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider">
+                                    {lang === 'en'
+                                        ? 'Frequently Asked Questions'
+                                        : lang === 'fr'
+                                        ? 'Questions Fréquentes'
+                                        : 'Preguntas Frecuentes'}
+                                </h2>
+                                <div className="space-y-3">
+                                    {seoPayload.faq_items.map((item, idx) => (
+                                        <details
+                                            key={idx}
+                                            open={idx === 0}
+                                            className="group rounded-lg border border-white/10 bg-white/5 px-5 py-4 open:border-luxury-gold/40 open:bg-white/[0.07] transition-colors"
+                                        >
+                                            <summary className="cursor-pointer list-none flex items-center justify-between gap-4 font-semibold text-white text-base">
+                                                <span>{item.q}</span>
+                                                <span className="text-luxury-gold text-xl leading-none transition-transform group-open:rotate-45">+</span>
+                                            </summary>
+                                            <p className="mt-3 text-gray-300 leading-relaxed text-sm md:text-base border-t border-white/10 pt-3">
+                                                {item.a}
+                                            </p>
+                                        </details>
+                                    ))}
+                                </div>
+                            </section>
                         )}
                     </div>
 

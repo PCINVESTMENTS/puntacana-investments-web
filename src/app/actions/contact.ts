@@ -84,6 +84,11 @@ export async function submitContactForm(prevState: any, formData: FormData) {
     const subjectInput = String(formData.get('subject') || '').trim();
     const propertyDataStr = String(formData.get('propertyData') || '').trim();
     const offMarketDataStr = String(formData.get('offMarketData') || '').trim();
+    const utmSource = String(formData.get('utm_source') || '').trim().slice(0, 100);
+    const utmMedium = String(formData.get('utm_medium') || '').trim().slice(0, 100);
+    const utmCampaign = String(formData.get('utm_campaign') || '').trim().slice(0, 150);
+    const utmContent = String(formData.get('utm_content') || '').trim().slice(0, 150);
+    const utmTerm = String(formData.get('utm_term') || '').trim().slice(0, 150);
 
     let parsedProperty: {
         id?: number | string | null;
@@ -210,6 +215,11 @@ export async function submitContactForm(prevState: any, formData: FormData) {
                                 : 'Formulario de Contacto General',
                         company_code: 'PCI-RE',
                         source_page: parsedProperty?.slug ? `/${lang}/properties/${parsedProperty.slug}` : `/${lang}/contact`,
+                        ...(utmSource ? { utm_source: utmSource } : {}),
+                        ...(utmMedium ? { utm_medium: utmMedium } : {}),
+                        ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
+                        ...(utmContent ? { utm_content: utmContent } : {}),
+                        ...(utmTerm ? { utm_term: utmTerm } : {}),
                         property: parsedProperty
                             ? {
                                   canonical_key: (parsedProperty as any).canonical_key || '',

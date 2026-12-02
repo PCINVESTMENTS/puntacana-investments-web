@@ -3,6 +3,7 @@
 interface VideoPlayerProps {
     url: string;
     title?: string;
+    poster?: string;
 }
 
 function toEmbedUrl(rawUrl: string): string {
@@ -39,15 +40,17 @@ function isDirectVideoFile(rawUrl: string): boolean {
     return /\.(mp4|webm|ogg|mov)$/i.test(clean);
 }
 
-export default function VideoPlayer({ url, title }: VideoPlayerProps) {
+export default function VideoPlayer({ url, title, poster }: VideoPlayerProps) {
     if (!url) return null;
     const trimmed = String(url).trim();
 
     if (isDirectVideoFile(trimmed)) {
+        const directSrc = trimmed.includes("#") ? trimmed : `${trimmed}#t=0.1`;
         return (
             <div className="aspect-video w-full rounded-lg overflow-hidden border border-white/10 shadow-2xl relative bg-black">
                 <video
-                    src={trimmed}
+                    src={directSrc}
+                    poster={poster || undefined}
                     controls
                     playsInline
                     preload="metadata"

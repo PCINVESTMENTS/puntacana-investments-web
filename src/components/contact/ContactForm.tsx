@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useRef, useEffect } from 'react';
+import { useActionState, useRef, useEffect, useState } from 'react';
 import { submitContactForm } from '@/app/actions/contact';
 import { FormAntispamFields } from '@/components/forms/FormAntispamFields';
 import { motion } from 'framer-motion';
@@ -36,6 +36,48 @@ const initialState = {
 export default function ContactForm({ dict, subject, className, lang = 'en', propertyData }: ContactFormProps) {
     const [state, formAction, isPending] = useActionState(submitContactForm, initialState);
     const formRef = useRef<HTMLFormElement>(null);
+    const [utmParams, setUtmParams] = useState({
+        utm_source: '',
+        utm_medium: '',
+        utm_campaign: '',
+        utm_content: '',
+        utm_term: '',
+    });
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const fromUrl = {
+                utm_source: (params.get('utm_source') || '').trim().slice(0, 100),
+                utm_medium: (params.get('utm_medium') || '').trim().slice(0, 100),
+                utm_campaign: (params.get('utm_campaign') || '').trim().slice(0, 150),
+                utm_content: (params.get('utm_content') || '').trim().slice(0, 150),
+                utm_term: (params.get('utm_term') || '').trim().slice(0, 150),
+            };
+            const hasUrlUtm = Object.values(fromUrl).some(Boolean);
+            if (hasUrlUtm) {
+                window.sessionStorage.setItem('pci_utm_attribution', JSON.stringify(fromUrl));
+                setUtmParams(fromUrl);
+            } else {
+                const rawStored = window.sessionStorage.getItem('pci_utm_attribution');
+                if (rawStored) {
+                    const parsed = JSON.parse(rawStored);
+                    if (parsed && typeof parsed === 'object') {
+                        setUtmParams({
+                            utm_source: String(parsed.utm_source || '').slice(0, 100),
+                            utm_medium: String(parsed.utm_medium || '').slice(0, 100),
+                            utm_campaign: String(parsed.utm_campaign || '').slice(0, 150),
+                            utm_content: String(parsed.utm_content || '').slice(0, 150),
+                            utm_term: String(parsed.utm_term || '').slice(0, 150),
+                        });
+                    }
+                }
+            }
+        } catch {
+            // Non-blocking attribution lookup
+        }
+    }, []);
 
     useEffect(() => {
         if (state.success && typeof window !== 'undefined') {
@@ -117,6 +159,11 @@ export default function ContactForm({ dict, subject, className, lang = 'en', pro
             {subject && <input type="hidden" name="subject" value={subject} />}
             <input type="hidden" name="lang" value={lang} />
             {propertyData && <input type="hidden" name="propertyData" value={propertyData} />}
+            <input type="hidden" name="utm_source" value={utmParams.utm_source} />
+            <input type="hidden" name="utm_medium" value={utmParams.utm_medium} />
+            <input type="hidden" name="utm_campaign" value={utmParams.utm_campaign} />
+            <input type="hidden" name="utm_content" value={utmParams.utm_content} />
+            <input type="hidden" name="utm_term" value={utmParams.utm_term} />
             <FormAntispamFields />
 
             {state.message && !state.success && (
