@@ -105,18 +105,60 @@ const SILENT_WAV_DATA_URI = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
 function isSimpleGreetingOrAck(text: string): boolean {
   const clean = String(text || "").trim().toLowerCase();
   if (!clean) return true;
-  if (clean.length > 44) return false;
-  // Any substantive real-estate, budget, zone, or info-lookup term -> needs lookup filler!
+  if (clean.length > 52) return false;
+  // Any concrete property, zone, budget, or info-lookup request -> play natural "dame un momentito..." filler!
   if (
-    /(villa|apartamento|condo|penthouse|solar|terreno|hotel|resort|comercial|local|b[aá]varo|cap\s*cana|punta\s*cana|vista\s*cana|white\s*sands|miches|romana|precio|cu[aá]nto|presupuesto|d[oó]lar|usd|mil|mill[oó]n|inversi[oó]n|invertir|vivienda|confotur|brochure|pdf|disponib|opci[oó]n|propiedad|busco|quiero|necesito|tienes|tienen|mu[eé]strame|dime|budget|invest|apartment|property|beach|price|how\s+much|looking\s+for|cherche|prix|maison|appartement)/i.test(
+    /(villa|apartamento|condo|penthouse|solar|terreno|hotel|resort|comercial|local|b[aá]varo|cap\s*cana|punta\s*cana|vista\s*cana|white\s*sands|miches|romana|precio|cu[aá]nto|presupuesto|d[oó]lar|usd|mil|mill[oó]n|confotur|brochure|pdf|disponib|opci[oó]n|propiedad|busco|quiero|necesito|tienes|tienen|mu[eé]strame|dime|budget|apartment|property|beach|price|how\s+much|looking\s+for|cherche|prix|maison|appartement|\?)/i.test(
       clean
     )
   ) {
     return false;
   }
-  return /^(?:¡|\s)*(?:hola|buenos?\s+d[ií]as?|buenas?\s+tardes?|buenas?\s+noches?|buenas|saludos|qu[eé]\s+tal|c[oó]mo\s+est[aá]s?|hola\s+alejandro|hi|hello|hey|good\s+(?:morning|afternoon|evening)|how\s+are\s+you|bonjour|bonsoir|salut|s[ií]|no|ok|okay|perfecto|gracias|muchas\s+gracias|excelente|claro|listo|entiendo|vale|de\s+acuerdo|me\s+parece\s+bien|thank\s+you|thanks|merci)[!.,?\s]*$/i.test(
+  // Pure greetings, short acks, name introductions ("me llamo Ulises", "soy Ulises"), or single-word purpose replies ("inversión", "ambos")
+  return /^(?:¡|\s)*(?:hola|buenos?\s+d[ií]as?|buenas?\s+tardes?|buenas?\s+noches?|buenas|saludos|qu[eé]\s+tal|c[oó]mo\s+est[aá]s?|hola\s+alejandro|ya\s+volv[ií]|seguimos|hi|hello|hey|good\s+(?:morning|afternoon|evening)|how\s+are\s+you|bonjour|bonsoir|salut|s[ií]|no|ok|okay|perfecto|gracias|muchas\s+gracias|excelente|claro|listo|entiendo|vale|de\s+acuerdo|me\s+parece\s+bien|thank\s+you|thanks|merci|inversi[oó]n|segunda\s+vivienda|ambos|para\s+vivir|para\s+invertir|investment|second\s+home|both|(?:hola[\s,]+)?(?:me\s+llamo|soy|mi\s+nombre\s+es|my\s+name\s+is|i'?m|je\s+m'?appelle)\s+[a-záéíóúñ\s]{2,28})[!.,\s]*$/i.test(
     clean
   );
+}
+
+function buildSmartMicErrorMessage(err: any, lang: LangCode): string {
+  const name = String(err?.name || "");
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isInAppWebView = /(FBAN|FBAV|Instagram|WhatsApp|Line|TikTok|Snapchat)/i.test(ua);
+
+  if (isInAppWebView) {
+    if (lang === "en") {
+      return "This in-app browser restricts live microphone access. Open the site in Safari or Chrome to talk live, or continue by text below.";
+    }
+    if (lang === "fr") {
+      return "Ce navigateur intégré limite l'accès au micro. Ouvrez le site dans Safari ou Chrome pour parler en direct, ou continuez par écrit.";
+    }
+    return "Este navegador interno restringe el micrófono. Abre el enlace en Safari o Chrome para hablar en vivo, o continúa por escrito abajo.";
+  }
+
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    if (lang === "en") return "No microphone was detected on this device. You can continue by text below.";
+    if (lang === "fr") return "Aucun microphone détecté sur cet appareil. Vous pouvez continuer par écrit.";
+    return "No detectamos ningún micrófono activo en este dispositivo. Puedes continuar por escrito abajo.";
+  }
+
+  if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
+    if (lang === "en") return "Your microphone is busy in another app or call. Close it and tap Retry microphone.";
+    if (lang === "fr") return "Votre micro est utilisé par une autre application. Fermez-la puis touchez Réessayer.";
+    return "Otra app o llamada está usando el micrófono de tu dispositivo. Ciérrala y pulsa Reintentar micrófono.";
+  }
+
+  if (isIOS) {
+    if (lang === "en") {
+      return "Microphone access is blocked on iPhone. Tap the ≡ menu icon next to puntacanainvestmentsrd.com → ⋯ → Website Settings → Microphone → Allow (or iPhone Settings → Safari → Microphone), then tap Retry.";
+    }
+    if (lang === "fr") {
+      return "Le micro est bloqué sur iPhone. Touchez ≡ à côté de puntacanainvestmentsrd.com → ⋯ → Réglages du site web → Microphone → Autoriser, puis touchez Réessayer.";
+    }
+    return "El micrófono está bloqueado en tu iPhone. Toca el ícono ≡ (junto a puntacanainvestmentsrd.com abajo) → ⋯ → Configuración del sitio web → Micrófono → Permitir (o Ajustes del iPhone → Safari → Micrófono) y pulsa Reintentar.";
+  }
+
+  return UI_TEXT[lang].micDenied;
 }
 
 function guessLangFromTranscript(text: string, fallback: LangCode): LangCode {
@@ -133,22 +175,34 @@ function guessLangFromTranscript(text: string, fallback: LangCode): LangCode {
   return fallback;
 }
 
+function splitForStreamingSpeech(text: string): [string, string] {
+  const clean = String(text || "").trim();
+  if (clean.length <= 115) return [clean, ""];
+  const m = clean.match(/^([\s\S]{30,145}?[.!?])(?:\s+)([\s\S]{18,})$/);
+  if (m && m[1] && m[2]) {
+    return [m[1].trim(), m[2].trim()];
+  }
+  return [clean, ""];
+}
+
+// 100% universal natural human ack clips (10-14KB each, ZERO mention of "portafolio" or "opciones"!)
 const INSTANT_FILLER_CLIPS: Record<LangCode, Array<{ url: string; text: string }>> = {
   es: [
-    { url: "/audio/alejandro/es_filler_1.m4a", text: "Claro, dame un momentito mientras reviso nuestro portafolio..." },
-    { url: "/audio/alejandro/es_filler_2.m4a", text: "Perfecto, déjame verificar las mejores opciones para ti..." },
-    { url: "/audio/alejandro/es_filler_3.m4a", text: "Con mucho gusto, dame un segundo para consultarte eso ahora mismo..." },
-    { url: "/audio/alejandro/es_filler_4.m4a", text: "Entendido, ya mismo te reviso esa información..." },
+    { url: "/audio/alejandro/es_ack_1.m4a", text: "Claro, dame un momentito..." },
+    { url: "/audio/alejandro/es_ack_2.m4a", text: "Claro que sí, ahora mismo..." },
+    { url: "/audio/alejandro/es_ack_3.m4a", text: "Con mucho gusto, dame un segundo..." },
+    { url: "/audio/alejandro/es_ack_4.m4a", text: "Perfecto, déjame ver..." },
+    { url: "/audio/alejandro/es_ack_5.m4a", text: "Entendido, un momentito..." },
   ],
   en: [
-    { url: "/audio/alejandro/en_filler_1.m4a", text: "Sure, give me just a moment while I check our portfolio for you..." },
-    { url: "/audio/alejandro/en_filler_2.m4a", text: "Of course, let me pull up the best options right now..." },
-    { url: "/audio/alejandro/en_filler_3.m4a", text: "Got it, just one second while I look into that for you..." },
+    { url: "/audio/alejandro/en_ack_1.m4a", text: "Sure, give me just a moment..." },
+    { url: "/audio/alejandro/en_ack_2.m4a", text: "Of course, right away..." },
+    { url: "/audio/alejandro/en_ack_3.m4a", text: "Absolutely, give me one second..." },
   ],
   fr: [
-    { url: "/audio/alejandro/fr_filler_1.m4a", text: "Bien sûr, donnez-moi un petit instant pendant que je vérifie notre portefeuille..." },
-    { url: "/audio/alejandro/fr_filler_2.m4a", text: "Avec plaisir, je consulte les meilleures options pour vous tout de suite..." },
-    { url: "/audio/alejandro/fr_filler_3.m4a", text: "Très bien, une petite seconde, je vérifie cela immédiatement..." },
+    { url: "/audio/alejandro/fr_ack_1.m4a", text: "Bien sûr, donnez-moi un petit instant..." },
+    { url: "/audio/alejandro/fr_ack_2.m4a", text: "Avec plaisir, tout de suite..." },
+    { url: "/audio/alejandro/fr_ack_3.m4a", text: "Très bien, donnez-moi une petite seconde..." },
   ],
 };
 
@@ -417,12 +471,15 @@ export default function AIAssistant({ lang }: { lang: string }) {
   const fillerIndexRef = useRef<number>(0);
   const fillerPlayingRef = useRef<boolean>(false);
   const pendingReplyFnRef = useRef<(() => void) | null>(null);
+  const ackBlobCacheRef = useRef<Record<string, string>>({});
 
   // Latest state refs so async MediaRecorder.onstop callbacks never read stale closures
   const messagesRef = useRef<ChatMessage[]>(messages);
   const profileRef = useRef<ClientProfile>(profile);
   const activeLangRef = useRef<LangCode>(activeLang);
   const languageConfirmedRef = useRef<boolean>(languageConfirmed);
+  const recommendedCodesRef = useRef<string[]>(recommendedCodes);
+  const lastInteractionAtRef = useRef<number>(0);
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -436,6 +493,9 @@ export default function AIAssistant({ lang }: { lang: string }) {
   useEffect(() => {
     languageConfirmedRef.current = languageConfirmed;
   }, [languageConfirmed]);
+  useEffect(() => {
+    recommendedCodesRef.current = recommendedCodes;
+  }, [recommendedCodes]);
   useEffect(() => {
     voiceMutedRef.current = voiceMuted;
   }, [voiceMuted]);
@@ -484,7 +544,14 @@ export default function AIAssistant({ lang }: { lang: string }) {
             setInteractionChosen("text");
           }
           if (Array.isArray(saved.recommendedCodes)) {
-            setRecommendedCodes(saved.recommendedCodes.slice(0, 8));
+            const rcodes = saved.recommendedCodes.slice(0, 8);
+            setRecommendedCodes(rcodes);
+            recommendedCodesRef.current = rcodes;
+          }
+          if (typeof saved.lastInteractionAt === "number" && saved.lastInteractionAt > 0) {
+            lastInteractionAtRef.current = saved.lastInteractionAt;
+          } else if (typeof saved.savedAt === "number" && restoredMsgs.some((m) => m.role === "user")) {
+            lastInteractionAtRef.current = saved.savedAt;
           }
           if (saved.offMarketState && typeof saved.offMarketState === "object") {
             setOffMarketState({
@@ -519,6 +586,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
         ALEJANDRO_STORAGE_KEY,
         JSON.stringify({
           savedAt: Date.now(),
+          lastInteractionAt: lastInteractionAtRef.current || 0,
           sessionId: sessionIdRef.current,
           messages: messages.slice(-30),
           profile,
@@ -673,19 +741,49 @@ export default function AIAssistant({ lang }: { lang: string }) {
     releaseMicrophoneStream();
   }, [releaseMicrophoneStream, stopSpeaking]);
 
+  // Pre-cache tiny 12KB instant ack clips into memory Blob URLs when Alejandro opens so t=0ms playback has <10ms latency!
+  useEffect(() => {
+    if (!isOpen || typeof window === "undefined") return;
+    const clips = INSTANT_FILLER_CLIPS[activeLang] || INSTANT_FILLER_CLIPS.es;
+    let cancelled = false;
+    clips.forEach((c) => {
+      if (ackBlobCacheRef.current[c.url]) return;
+      fetch(c.url)
+        .then((r) => (r.ok ? r.blob() : null))
+        .then((blob) => {
+          if (!cancelled && blob && !ackBlobCacheRef.current[c.url]) {
+            ackBlobCacheRef.current[c.url] = URL.createObjectURL(blob);
+          }
+        })
+        .catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeLang]);
+
   useEffect(() => {
     return () => {
       voiceCallActiveRef.current = false;
       stopSpeaking();
       releaseMicrophoneStream();
+      Object.values(ackBlobCacheRef.current).forEach((u) => {
+        try {
+          URL.revokeObjectURL(u);
+        } catch {
+          // ignore
+        }
+      });
+      ackBlobCacheRef.current = {};
     };
   }, [releaseMicrophoneStream, stopSpeaking]);
 
-  // Play base64 WAV audio through the unlocked audio element
+  // Play base64 WAV audio through the unlocked audio element (fires `onStart` in exact sync with audio playback!)
   const playBase64Audio = useCallback(
-    (audioBase64: string, mimeType: string, msgId: string, onFinished?: () => void) => {
+    (audioBase64: string, mimeType: string, msgId: string, onFinished?: () => void, onStart?: () => void) => {
       const audio = ensureUnlockedAudioEl();
       if (!audio || !audioBase64) {
+        onStart?.();
         onFinished?.();
         return;
       }
@@ -694,6 +792,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
       audio.src = `data:${mime};base64,${audioBase64}`;
       setSpeakingMsgId(msgId);
       if (voiceCallActiveRef.current) setVoicePhase("speaking");
+      onStart?.();
 
       const finish = () => {
         audio.onended = null;
@@ -710,7 +809,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
     [ensureUnlockedAudioEl, stopSpeaking]
   );
 
-  // Instant zero-latency conversational filler ("Claro, dame un momentito...") in Alejandro's exact Umbriel voice!
+  // Instant zero-latency universal human ack ("Claro, dame un momentito..." / "Claro que sí, ahora mismo...") in Alejandro's Umbriel voice!
   const playInstantFiller = useCallback(
     (langCode: LangCode) => {
       const audio = ensureUnlockedAudioEl();
@@ -722,7 +821,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
       stopSpeaking();
       fillerPlayingRef.current = true;
       setFillerCaption(clip.text);
-      audio.src = clip.url;
+      audio.src = ackBlobCacheRef.current[clip.url] || clip.url;
 
       const finishFiller = () => {
         audio.onended = null;
@@ -744,9 +843,10 @@ export default function AIAssistant({ lang }: { lang: string }) {
     [ensureUnlockedAudioEl, stopSpeaking]
   );
 
-  // Synthesize Alejandro's real reply in parallel while any instant filler finishes, then play seamlessly with zero overlap!
+  // Sentence-streaming TTS: synthesizes Sentence 1 first (~2s time-to-first-audio!) while fetching Sentence 2 in parallel,
+  // revealing the subtitle & property cards in EXACT SYNC the millisecond Alejandro's voice begins speaking!
   const fetchAndQueueReplySpeech = useCallback(
-    async (msgId: string, text: string, msgLang: LangCode, onFinished?: () => void) => {
+    async (msgId: string, text: string, msgLang: LangCode, onFinished?: () => void, onStart?: () => void) => {
       ensureUnlockedAudioEl();
       if (ttsAbortRef.current) {
         ttsAbortRef.current.abort();
@@ -755,37 +855,72 @@ export default function AIAssistant({ lang }: { lang: string }) {
       ttsAbortRef.current = ctrl;
       setLoadingAudioMsgId(msgId);
 
-      try {
-        const res = await fetch("/api/alejandro/speak", {
+      const [part1, part2] = splitForStreamingSpeech(text);
+      const fetchChunk = async (chunkText: string) => {
+        const r = await fetch("/api/alejandro/speak", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, lang: msgLang }),
+          body: JSON.stringify({ text: chunkText, lang: msgLang }),
           signal: ctrl.signal,
         });
-        const data = await res.json().catch(() => ({}));
+        const d = await r.json().catch(() => ({}));
+        return r.ok && d?.audio_base64 ? { b64: String(d.audio_base64), mime: String(d.mime_type || "audio/wav") } : null;
+      };
+
+      try {
+        // Fire Sentence 1 immediately; fire Sentence 2 slightly staggered (200ms) in parallel so Sentence 2 is ready BEFORE Sentence 1 finishes!
+        const p1 = fetchChunk(part1);
+        const p2Promise = part2
+          ? new Promise<{ b64: string; mime: string } | null>((resolve) => {
+              window.setTimeout(() => {
+                if (ctrl.signal.aborted) {
+                  resolve(null);
+                  return;
+                }
+                fetchChunk(part2).then(resolve).catch(() => resolve(null));
+              }, 220);
+            })
+          : Promise.resolve(null);
+
+        const audio1 = await p1;
         if (ctrl.signal.aborted) return;
         setLoadingAudioMsgId(null);
 
-        const playNowOrQueue = () => {
+        const playStreamNow = () => {
           if (ctrl.signal.aborted) return;
-          if (!res.ok || !data?.audio_base64) {
+          if (!audio1) {
+            onStart?.();
             onFinished?.();
             return;
           }
-          playBase64Audio(data.audio_base64, data.mime_type || "audio/wav", msgId, onFinished);
+          const afterPart1 = async () => {
+            if (ctrl.signal.aborted) return;
+            const audio2 = await p2Promise;
+            if (ctrl.signal.aborted) return;
+            if (audio2) {
+              playBase64Audio(audio2.b64, audio2.mime, msgId, onFinished);
+            } else {
+              onFinished?.();
+            }
+          };
+          playBase64Audio(audio1.b64, audio1.mime, msgId, afterPart1, onStart);
         };
 
         if (fillerPlayingRef.current) {
-          pendingReplyFnRef.current = playNowOrQueue;
+          pendingReplyFnRef.current = playStreamNow;
         } else {
-          playNowOrQueue();
+          playStreamNow();
         }
       } catch {
         setLoadingAudioMsgId(null);
-        if (!fillerPlayingRef.current) {
+        const fallback = () => {
+          onStart?.();
           onFinished?.();
+        };
+        if (!fillerPlayingRef.current) {
+          fallback();
         } else {
-          pendingReplyFnRef.current = () => onFinished?.();
+          pendingReplyFnRef.current = fallback;
         }
       }
     },
@@ -831,7 +966,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
     [ensureUnlockedAudioEl, loadingAudioMsgId, playBase64Audio, speakingMsgId, stopSpeaking]
   );
 
-  // Acquire universal browser microphone stream + Web Audio analyser (works on Chrome, Safari, iOS, Firefox, Edge!)
+  // Acquire universal browser microphone stream + Web Audio analyser (works on iPhone Safari, Chrome, Firefox, Edge!)
   const ensureMicStream = useCallback(async (): Promise<MediaStream | null> => {
     setMicError("");
     if (
@@ -847,13 +982,23 @@ export default function AIAssistant({ lang }: { lang: string }) {
       return mediaStreamRef.current;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+      } catch (firstErr: any) {
+        const ename = String(firstErr?.name || "");
+        // On iPhone Safari / Bluetooth headsets / older WebKit, retry with plain `{ audio: true }` unless user explicitly denied permission
+        if (ename === "NotAllowedError" || ename === "PermissionDeniedError" || ename === "SecurityError") {
+          throw firstErr;
+        }
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
       mediaStreamRef.current = stream;
       try {
         const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
@@ -874,8 +1019,8 @@ export default function AIAssistant({ lang }: { lang: string }) {
         // Non-blocking: recorder still works even without AnalyserNode VAD
       }
       return stream;
-    } catch {
-      setMicError(UI_TEXT[activeLangRef.current].micDenied);
+    } catch (err: any) {
+      setMicError(buildSmartMicErrorMessage(err, activeLangRef.current));
       return null;
     }
   }, []);
@@ -902,12 +1047,18 @@ export default function AIAssistant({ lang }: { lang: string }) {
       if (voiceCallActiveRef.current) setVoicePhase("thinking");
       setQuickReplies([]);
 
+      // ZERO-PAUSE UNIVERSAL HUMAN ACK (t = 0ms, <10ms from pre-cached Blob!):
+      // Immediately says "Claro, dame un momentito..." / "Claro que sí, ahora mismo..." in Alejandro's exact Umbriel voice
+      // (ZERO mention of "portafolio" so it feels 100% natural for ANY question, greeting, or follow-up!)
+      if (voiceCallActiveRef.current || voiceModeAutoRead) {
+        playInstantFiller(activeLangRef.current);
+      }
+
       const ctrl = new AbortController();
       voiceAbortRef.current = ctrl;
 
       try {
-        // STEP 1: Fast Transcription (~1s via Gemini 3.5 Transcribe)
-        // We verify real speech BEFORE playing any filler so silence/noise or a simple "Hola" never plays "reviso nuestro portafolio"!
+        // STEP 1: Fast Transcription (~1s via Gemini 3.5 Transcribe) in parallel with the instant ack clip
         const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
         const formData = new FormData();
         formData.append("audio", blob, `voice-turn.${ext}`);
@@ -924,7 +1075,13 @@ export default function AIAssistant({ lang }: { lang: string }) {
           throw new Error(trData?.error || "No pudimos escuchar con claridad. Intenta de nuevo.");
         }
 
-        const transcript = String(trData?.transcript || "").trim();
+        const rawTranscript = String(trData?.transcript || "").trim();
+        const transcript = rawTranscript
+          .replace(
+            /[\[(<]\s*(?:noise|silence|silencio|ruido|inaudible|music|m[uú]sica|blank_audio|applause|cough|laughter|sigh|breath|static|background[^\]>)]*)[\])>]/gi,
+            ""
+          )
+          .trim();
         const cleanAlnum = transcript.replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñÀ-ÿ]+/g, "");
         if (trData?.empty_speech || cleanAlnum.length < 2) {
           stopSpeaking();
@@ -948,18 +1105,13 @@ export default function AIAssistant({ lang }: { lang: string }) {
         setMessages(updatedMsgs);
         messagesRef.current = updatedMsgs;
 
-        // ZERO-PAUSE SMART HUMAN FILLER: when the client asks a real question / requests property lookup
-        // (NOT a simple "Hola" / "Gracias"), immediately play Alejandro's warm Umbriel filler ("Claro, dame un momentito...")
-        // while Gemini 4 searches the catalog & prepares the answer in parallel!
-        const needsLookupFiller = !isSimpleGreetingOrAck(transcript);
-        if (needsLookupFiller && (voiceCallActiveRef.current || voiceModeAutoRead)) {
-          const fillerLang = guessLangFromTranscript(transcript, activeLangRef.current);
-          playInstantFiller(fillerLang);
-        }
-
-        // STEP 2: Alejandro Live Gemini 4 Consultative Reply (~2-4s, concise spoken style via voice_mode: true)
+        // STEP 2: Fast Natural Phone-Call Reply (~1.5-2s via Gemini 3.8 Flash, voice_mode: true)
         const wasInterrupted = interruptedPrevRef.current;
         interruptedPrevRef.current = false;
+        const idleMinutes =
+          lastInteractionAtRef.current > 0
+            ? Math.max(0, Number(((Date.now() - lastInteractionAtRef.current) / 60000).toFixed(1)))
+            : 0;
 
         const chatRes = await fetch("/api/alejandro/chat", {
           method: "POST",
@@ -971,6 +1123,8 @@ export default function AIAssistant({ lang }: { lang: string }) {
             language_confirmed: languageConfirmedRef.current,
             interrupted_previous: wasInterrupted,
             voice_mode: true,
+            idle_minutes: idleMinutes,
+            already_recommended_codes: recommendedCodesRef.current,
             current_property_slug: currentPropertySlug,
             profile: profileRef.current,
             messages: updatedMsgs.map((m) => ({ role: m.role, content: m.content })),
@@ -983,6 +1137,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
         if (!chatRes.ok || !data?.reply) {
           throw new Error(data?.error || "No pudimos recibir respuesta de Alejandro.");
         }
+        lastInteractionAtRef.current = Date.now();
 
         const replyLang = normLang(data.detected_language || activeLangRef.current);
         setActiveLang(replyLang);
@@ -1040,27 +1195,44 @@ export default function AIAssistant({ lang }: { lang: string }) {
           viaVoice: true,
         };
 
-        setMessages((prev) => [...prev, assistantEntry]);
-        setQuickReplies(Array.isArray(data.quick_replies) ? data.quick_replies : []);
-        if (data.show_lead_card && !handoffResult) {
-          setShowHandoffForm(true);
-        }
+        // Sync subtitles & property cards to appear AT THE EXACT MILLISECOND Alejandro starts speaking
+        // (so it NEVER dumps a script on screen 3 seconds early and then "reads it aloud"!)
+        let replyCommitted = false;
+        const commitAssistantReply = () => {
+          if (replyCommitted) return;
+          replyCommitted = true;
+          setMessages((prev) => {
+            const next = [...prev, assistantEntry];
+            messagesRef.current = next;
+            return next;
+          });
+          setQuickReplies(Array.isArray(data.quick_replies) ? data.quick_replies : []);
+          if (data.show_lead_card && !handoffResult) {
+            setShowHandoffForm(true);
+          }
+          setIsThinking(false);
+        };
 
-        setIsThinking(false);
-
-        // STEP 3: Synthesize & queue Alejandro's real reply seamlessly right after the instant filler!
+        // STEP 3: Synthesize via fast gemini-3.8-flash-lite-tts & play seamlessly right after the instant ack!
         const afterSpeak = () => {
+          commitAssistantReply();
           if (continueHandsFreeLoop && voiceCallActiveRef.current && !voiceMutedRef.current) {
-            setTimeout(() => beginListeningTurnRef.current?.(true), 280);
+            setTimeout(() => beginListeningTurnRef.current?.(true), 240);
           } else {
             setVoicePhase("idle");
           }
         };
 
         if (assistantEntry.content && (voiceCallActiveRef.current || voiceModeAutoRead)) {
-          if (voiceCallActiveRef.current) setVoicePhase("speaking");
-          fetchAndQueueReplySpeech(assistantMsgId, assistantEntry.content, replyLang, afterSpeak);
+          fetchAndQueueReplySpeech(
+            assistantMsgId,
+            assistantEntry.content,
+            replyLang,
+            afterSpeak,
+            commitAssistantReply
+          );
         } else {
+          commitAssistantReply();
           stopSpeaking();
           afterSpeak();
         }
@@ -1177,17 +1349,17 @@ export default function AIAssistant({ lang }: { lang: string }) {
           setMicLevel(Math.min(1, rms * 5.2));
         }
 
-        if (rms > 0.022) {
+        if (rms > 0.032) {
           speechFrames += 1;
-          if (speechFrames >= 3) {
+          if (speechFrames >= 4) {
             heardSpeech = true;
           }
           lastSpeechAt = now;
         }
 
         const elapsed = now - startedAt;
-        // Auto-stop ~1.15s after user finishes speaking (patient yet responsive, zero awkward cutoffs!)
-        if (autoVad && heardSpeech && now - lastSpeechAt >= 1150 && elapsed >= 1100) {
+        // Auto-stop ~950ms after user finishes speaking (crisp natural turn-taking without interrupting mid-sentence!)
+        if (autoVad && heardSpeech && now - lastSpeechAt >= 950 && elapsed >= 950) {
           stopActiveRecorder(false);
           return;
         }
@@ -1218,30 +1390,31 @@ export default function AIAssistant({ lang }: { lang: string }) {
   }, [beginListeningTurn]);
 
   // Enter Full Hands-Free "Gemini Live"-style Voice Call Mode
-  // IMPORTANT: Alejandro NEVER speaks an uninvited greeting ("¡Hola, qué gusto escucharte!") before the client speaks!
-  // He opens the microphone silently, listens attentively, and responds coherently to how the client greets or continues the thread.
+  // CRITICAL FOR iOS SAFARI: Request `getUserMedia()` FIRST directly inside the user's tap gesture (before touching `<audio>`),
+  // and ONLY transition out of the opening choice cards AFTER the microphone is successfully granted!
   const startLiveVoiceCall = useCallback(async () => {
-    setInteractionChosen("voice");
-    setVoiceModeAutoRead(true);
     setMicError("");
     stopSpeaking();
-    ensureUnlockedAudioEl(true);
 
+    const stream = await ensureMicStream();
+    if (!stream) {
+      // Keep opening choice cards visible if user hasn't started yet so they can tap Retry or Chat by Text cleanly
+      return;
+    }
+
+    // Mic is already granted -> now safely unlock <audio> silently so t=0ms instant acks play seamlessly on Safari & Chrome!
+    ensureUnlockedAudioEl(true);
+    setInteractionChosen("voice");
+    setVoiceModeAutoRead(true);
     setVoiceCallActive(true);
     voiceCallActiveRef.current = true;
     setVoiceMuted(false);
     voiceMutedRef.current = false;
     setVoicePhase("connecting");
 
-    const stream = await ensureMicStream();
-    if (!stream) {
-      endVoiceCall();
-      return;
-    }
-
     // Start listening immediately & quietly — let the client speak first or continue the existing conversation seamlessly!
     beginListeningTurnRef.current?.(true);
-  }, [endVoiceCall, ensureMicStream, ensureUnlockedAudioEl, stopSpeaking]);
+  }, [ensureMicStream, ensureUnlockedAudioEl, stopSpeaking]);
 
   // Tap big center orb inside Voice Call Stage: interrupt Alejandro (even during instant filler/thinking!) OR send now
   const handleVoiceOrbTap = () => {
@@ -1273,9 +1446,8 @@ export default function AIAssistant({ lang }: { lang: string }) {
     }
   };
 
-  // Quick single-turn mic button inside written chat mode
+  // Quick single-turn mic button inside written chat mode (iOS-safe: acquire mic BEFORE touching <audio>!)
   const handleQuickMicToggle = async () => {
-    ensureUnlockedAudioEl(true);
     if (quickRecording) {
       stopActiveRecorder(false);
       return;
@@ -1284,6 +1456,9 @@ export default function AIAssistant({ lang }: { lang: string }) {
       interruptedPrevRef.current = true;
       stopSpeaking();
     }
+    const stream = await ensureMicStream();
+    if (!stream) return;
+    ensureUnlockedAudioEl(true);
     setInteractionChosen("text");
     setVoiceModeAutoRead(true);
     await beginListeningTurn(true);
@@ -1318,6 +1493,8 @@ export default function AIAssistant({ lang }: { lang: string }) {
     setQuickReplies([]);
     setOffMarketState({ requested: false, summary: "" });
     setRecommendedCodes([]);
+    recommendedCodesRef.current = [];
+    lastInteractionAtRef.current = 0;
     setShowHandoffForm(false);
     setHandoffResult(null);
     setHandoffError("");
@@ -1375,6 +1552,11 @@ export default function AIAssistant({ lang }: { lang: string }) {
       setQuickReplies([]);
       setIsThinking(true);
 
+      const idleMinutes =
+        lastInteractionAtRef.current > 0
+          ? Math.max(0, Number(((Date.now() - lastInteractionAtRef.current) / 60000).toFixed(1)))
+          : 0;
+
       try {
         const res = await fetch("/api/alejandro/chat", {
           method: "POST",
@@ -1385,6 +1567,8 @@ export default function AIAssistant({ lang }: { lang: string }) {
             active_lang: activeLangRef.current,
             language_confirmed: languageConfirmedRef.current,
             interrupted_previous: wasSpeaking,
+            idle_minutes: idleMinutes,
+            already_recommended_codes: recommendedCodesRef.current,
             current_property_slug: currentPropertySlug,
             profile: profileRef.current,
             messages: updatedMsgs.map((m) => ({ role: m.role, content: m.content })),
@@ -1394,6 +1578,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
         if (!res.ok || !data?.reply) {
           throw new Error(data?.error || "No pudimos recibir respuesta.");
         }
+        lastInteractionAtRef.current = Date.now();
 
         const replyLang = normLang(data.detected_language || activeLang);
         setActiveLang(replyLang);
@@ -1661,7 +1846,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
             exit={{ opacity: 0, scale: 0.9, y: 30 }}
             data-ai-assistant-window="true"
             data-alejandro-concierge="true"
-            className="fixed bottom-24 right-4 sm:right-5 z-[1000] w-[405px] max-w-[94vw] h-[610px] max-h-[84vh] bg-[#111216] border border-luxury-gold/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl"
+            className="fixed bottom-24 left-3 right-3 sm:left-auto sm:right-5 z-[1000] sm:w-[405px] h-[610px] max-h-[82vh] bg-[#111216] border border-luxury-gold/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl"
           >
             {/* Header with Alejandro Portrait + Prominent Live Voice Call Button */}
             <div className="bg-gradient-to-r from-[#171510] via-[#121318] to-[#171510] border-b border-luxury-gold/40 px-4 py-3 flex items-center justify-between gap-2">
@@ -1759,21 +1944,41 @@ export default function AIAssistant({ lang }: { lang: string }) {
               </div>
             </div>
 
-            {/* Mic Permission / Hardware Error Banner (never silent!) */}
+            {/* Mic Permission / Hardware Error Banner (never silent! includes iPhone Safari instructions + Retry CTA) */}
             {micError && (
               <div
                 data-alejandro-mic-error="true"
-                className="px-3.5 py-2.5 bg-amber-950/80 border-b border-amber-400/50 text-amber-100 text-[11px] flex items-start justify-between gap-2"
+                className="px-3.5 py-2.5 bg-amber-950/90 border-b border-amber-400/50 text-amber-100 text-[11px] space-y-2"
               >
-                <span className="leading-snug">{micError}</span>
-                <button
-                  type="button"
-                  onClick={() => setMicError("")}
-                  className="text-amber-300 hover:text-white shrink-0 cursor-pointer"
-                  aria-label="Cerrar aviso"
-                >
-                  <FaTimes />
-                </button>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="leading-snug">{micError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setMicError("")}
+                    className="text-amber-300 hover:text-white shrink-0 cursor-pointer"
+                    aria-label="Cerrar aviso"
+                  >
+                    <FaTimes />
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-alejandro-mic-retry="true"
+                    onClick={() => {
+                      setMicError("");
+                      startLiveVoiceCall();
+                    }}
+                    className="px-3 py-1 rounded-full bg-luxury-gold hover:bg-white text-black font-bold text-[10px] inline-flex items-center gap-1.5 cursor-pointer transition"
+                  >
+                    <FaMicrophone className="text-[9px]" />
+                    {activeLang === "en"
+                      ? "Retry microphone"
+                      : activeLang === "fr"
+                      ? "Réessayer le micro"
+                      : "Reintentar micrófono"}
+                  </button>
+                </div>
               </div>
             )}
 
@@ -2493,7 +2698,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
                       }}
                       data-ai-assistant-input="true"
                       placeholder={T.placeholder}
-                      className="flex-1 bg-black border border-white/15 rounded-full px-3.5 py-2.5 text-xs text-white focus:border-luxury-gold outline-none"
+                      className="flex-1 min-w-0 bg-black border border-white/15 rounded-full px-3 py-2.5 text-xs text-white focus:border-luxury-gold outline-none"
                     />
                     <button
                       type="button"
@@ -2508,9 +2713,9 @@ export default function AIAssistant({ lang }: { lang: string }) {
                     </button>
                   </div>
 
-                  {/* Bottom Utility Bar: Language Switcher + Auto-Voice Toggle + WhatsApp + Advisor */}
-                  <div className="flex items-center justify-between gap-1.5 text-[10px]">
-                    <div className="flex items-center gap-1">
+                  {/* Bottom Utility Bar: Mobile-Safe Wrapping — Language + Auto-Voice + WhatsApp + Advisor */}
+                  <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 text-[10px]">
+                    <div className="flex items-center gap-0.5 sm:gap-1">
                       {(["es", "en", "fr"] as LangCode[]).map((code) => (
                         <button
                           key={code}
@@ -2519,7 +2724,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
                             setActiveLang(code);
                             setLanguageConfirmed(true);
                           }}
-                          className={`px-2 py-0.5 rounded font-bold uppercase transition cursor-pointer ${
+                          className={`px-1.5 sm:px-2 py-0.5 rounded font-bold uppercase transition cursor-pointer ${
                             activeLang === code
                               ? "bg-luxury-gold/25 text-luxury-gold border border-luxury-gold/50"
                               : "text-gray-400 hover:text-white"
@@ -2540,7 +2745,7 @@ export default function AIAssistant({ lang }: { lang: string }) {
                           }
                         }}
                         title={voiceModeAutoRead ? "Voz automática activa" : "Activar respuesta hablada"}
-                        className={`ml-1 px-1.5 py-0.5 rounded border inline-flex items-center gap-1 cursor-pointer transition ${
+                        className={`ml-0.5 sm:ml-1 px-1.5 py-0.5 rounded border inline-flex items-center gap-1 cursor-pointer transition ${
                           voiceModeAutoRead
                             ? "border-emerald-400/50 text-emerald-300 bg-emerald-950/50"
                             : "border-white/10 text-gray-400 hover:text-luxury-gold"
@@ -2552,9 +2757,9 @@ export default function AIAssistant({ lang }: { lang: string }) {
                         href={`https://wa.me/${officialWa.digits}?text=${waFollowUpText}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-1 text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-1 font-semibold"
+                        className="ml-1 text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-1 font-semibold whitespace-nowrap"
                       >
-                        <FaWhatsapp className="text-xs" /> WhatsApp
+                        <FaWhatsapp className="text-xs shrink-0" /> WhatsApp
                       </a>
                     </div>
 
@@ -2566,9 +2771,13 @@ export default function AIAssistant({ lang }: { lang: string }) {
                           stopSpeaking();
                           setShowHandoffForm((prev) => !prev);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-luxury-gold text-black font-bold uppercase tracking-wider hover:bg-white transition cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-luxury-gold text-black font-bold uppercase tracking-wide hover:bg-white transition cursor-pointer shrink-0 whitespace-nowrap"
                       >
-                        <FaUserTie className="text-[9px]" /> {T.advisorBtn}
+                        <FaUserTie className="text-[9px] shrink-0" />
+                        <span className="hidden sm:inline">{T.advisorBtn}</span>
+                        <span className="sm:hidden">
+                          {activeLang === "en" ? "Brochures / VIP" : activeLang === "fr" ? "Brochures / VIP" : "Asesor / PDF"}
+                        </span>
                       </button>
                     )}
                   </div>
