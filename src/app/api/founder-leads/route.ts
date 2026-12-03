@@ -21,7 +21,12 @@ export async function POST(request: Request) {
         let name = '';
         let email = '';
         let phone = '';
+        let country = '';
         let modality = 'unidades';
+        let unitType = '';
+        let unitCount = '';
+        let budgetRange = '';
+        let poolPreference = '';
         let message = '';
         let lang = 'es';
         let projectSlug = 'miches-eco-resort';
@@ -32,7 +37,12 @@ export async function POST(request: Request) {
             name = String(body.name || '').trim();
             email = String(body.email || '').trim();
             phone = String(body.phone || '').trim();
+            country = String(body.country || '').trim();
             modality = String(body.modality || 'unidades').trim();
+            unitType = String(body.unit_type || '').trim();
+            unitCount = String(body.unit_count || '').trim();
+            budgetRange = String(body.budget_range || '').trim();
+            poolPreference = String(body.pool_preference || '').trim();
             message = String(body.message || '').trim();
             lang = String(body.lang || 'es').trim().toLowerCase();
             projectSlug = String(body.project_slug || 'miches-eco-resort').trim();
@@ -42,7 +52,12 @@ export async function POST(request: Request) {
             name = String(fd.get('name') || '').trim();
             email = String(fd.get('email') || '').trim();
             phone = String(fd.get('phone') || '').trim();
+            country = String(fd.get('country') || '').trim();
             modality = String(fd.get('modality') || 'unidades').trim();
+            unitType = String(fd.get('unit_type') || '').trim();
+            unitCount = String(fd.get('unit_count') || '').trim();
+            budgetRange = String(fd.get('budget_range') || '').trim();
+            poolPreference = String(fd.get('pool_preference') || '').trim();
             message = String(fd.get('message') || '').trim();
             lang = String(fd.get('lang') || 'es').trim().toLowerCase();
             projectSlug = String(fd.get('project_slug') || 'miches-eco-resort').trim();
@@ -231,7 +246,12 @@ export async function POST(request: Request) {
                     name,
                     email,
                     phone,
+                    country,
                     modality,
+                    unit_type: unitType,
+                    unit_count: unitCount,
+                    budget_range: budgetRange,
+                    pool_preference: poolPreference,
                     message,
                     lang,
                     project_slug: projectSlug,
@@ -261,7 +281,7 @@ export async function POST(request: Request) {
                             ? `[${seq}] Demande VIP Liste Zéro Reçue - Punta Cana Investments`
                             : `[${seq}] Solicitud VIP Lista Cero Recibida - Punta Cana Investments`;
                     const clientHtml = `<html><body style="font-family:'Helvetica Neue',Arial,sans-serif;background:#000;color:#fff;max-width:600px;margin:0 auto;padding:0;"><div style="background:#111;padding:32px 20px;text-align:center;border-bottom:2px solid #c9ae5d;"><img src="https://puntacanainvestmentsrd.com/images/logo-email.jpg" alt="Punta Cana Investments" style="max-width:280px;height:auto;"/></div><div style="padding:32px 28px;background:#0a0a0a;"><h2 style="color:#c9ae5d;text-transform:uppercase;text-align:center;">Acceso Lista Cero Confirmado</h2><p style="font-size:15px;color:#e0e0e0;">Estimado/a <strong>${firstName}</strong>,</p><p style="font-size:15px;color:#e0e0e0;line-height:1.6;">Hemos recibido tu solicitud en Lista Cero bajo la referencia <strong>${seq}</strong> (modalidad: <strong>${modLabel}</strong>).</p></div></body></html>`;
-                    const adminHtml = `<html><body style="font-family:'Helvetica Neue',Arial,sans-serif;background:#000;color:#fff;max-width:600px;margin:0 auto;padding:0;"><div style="background:#111;padding:28px 20px;text-align:center;border-bottom:2px solid #c9ae5d;"><img src="https://puntacanainvestmentsrd.com/images/logo-email.jpg" alt="Punta Cana Investments" style="max-width:260px;height:auto;"/></div><div style="padding:28px;background:#0a0a0a;"><h2 style="color:#c9ae5d;text-transform:uppercase;text-align:center;">NUEVO LEAD VIP LISTA CERO [${seq}]</h2><p><strong>CRM M04:</strong> ${json.crm_inquiry_code || ''}</p><p><strong>Nombre:</strong> ${name}</p><p><strong>Email:</strong> ${email}</p><p><strong>Teléfono:</strong> ${phone}</p><p><strong>Modalidad:</strong> ${modLabel}</p><p><strong>Mensaje:</strong> ${message || 'Sin mensaje'}</p></div></body></html>`;
+                    const adminHtml = `<html><body style="font-family:'Helvetica Neue',Arial,sans-serif;background:#000;color:#fff;max-width:600px;margin:0 auto;padding:0;"><div style="background:#111;padding:28px 20px;text-align:center;border-bottom:2px solid #c9ae5d;"><img src="https://puntacanainvestmentsrd.com/images/logo-email.jpg" alt="Punta Cana Investments" style="max-width:260px;height:auto;"/></div><div style="padding:28px;background:#0a0a0a;"><h2 style="color:#c9ae5d;text-transform:uppercase;text-align:center;">NUEVO LEAD VIP LISTA DE ESPERA 2027 [${seq}]</h2><p><strong>CRM M04:</strong> ${json.crm_inquiry_code || ''}</p><p><strong>Nombre:</strong> ${name}</p><p><strong>Email:</strong> ${email}</p><p><strong>Teléfono:</strong> ${phone}</p><p><strong>Modalidad:</strong> ${modLabel}</p><p><strong>Detalle y Preferencias:</strong></p><pre style="white-space:pre-wrap;font-family:inherit;background:#141414;padding:12px;border-radius:8px;border:1px solid #333;color:#f3f4f6;">${message || 'Sin mensaje'}</pre></div></body></html>`;
                     const sent = await dispatchCloudStagingStage2Emails({
                         flow: 'founder_lista_cero',
                         referenceCode: seq,
