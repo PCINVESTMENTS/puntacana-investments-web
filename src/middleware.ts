@@ -23,19 +23,37 @@ const SUSPICIOUS_PATHS = ['.git', '.env', 'wp-admin', 'wp-login.php', 'config.ph
 // In-Memory map for Edge Rate Limiting. Resets naturally as isolates are born and die, acting as a perfect zero-cost shock absorber.
 const ipCache = new Map();
 
-function getLocale(request: NextRequest): string {
+const FRANCOPHONE_COUNTRIES = new Set([
+    'FR', 'MQ', 'GP', 'BL', 'MF', 'GF', 'MC', 'LU', 'RE', 'PM', 'PF', 'NC', 'WF', 'YT',
+]);
+const HISPANOPHONE_COUNTRIES = new Set([
+    'DO', 'ES', 'PR', 'MX', 'CO', 'PA', 'CR', 'CL', 'AR', 'PE', 'EC', 'GT', 'HN', 'SV', 'NI', 'UY', 'PY', 'BO', 'VE',
+]);
+
+function getLocale(request: NextRequest, isBot = false): string {
     try {
         const acceptLanguage = request.headers.get('accept-language');
-        if (!acceptLanguage || acceptLanguage.trim() === '*' || acceptLanguage.trim() === '') {
-            return defaultLocale;
+        if (acceptLanguage && acceptLanguage.trim() !== '*' && acceptLanguage.trim() !== '') {
+            const headers = { 'accept-language': acceptLanguage };
+            const rawLanguages = new Negotiator({ headers }).languages();
+            const languages = rawLanguages.filter(l => l && l !== '*' && !l.includes('*'));
+            if (languages && languages.length > 0) {
+                return match(languages, locales, defaultLocale);
+            }
         }
-        const headers = { 'accept-language': acceptLanguage };
-        const rawLanguages = new Negotiator({ headers }).languages();
-        const languages = rawLanguages.filter(l => l && l !== '*' && !l.includes('*'));
-        if (!languages || languages.length === 0) {
-            return defaultLocale;
+        // Smart geo fallback ONLY for human visitors hitting bare "/" with no Accept-Language
+        // (never IP-redirect bots/Googlebot so indexing remains 100% Google-compliant)
+        if (!isBot) {
+            const country = (request.headers.get('x-vercel-ip-country') || '').trim().toUpperCase();
+            const region = (request.headers.get('x-vercel-ip-country-region') || '').trim().toUpperCase();
+            if (FRANCOPHONE_COUNTRIES.has(country) || (country === 'CA' && region === 'QC')) {
+                return 'fr';
+            }
+            if (HISPANOPHONE_COUNTRIES.has(country)) {
+                return 'es';
+            }
         }
-        return match(languages, locales, defaultLocale);
+        return defaultLocale;
     } catch {
         return defaultLocale;
     }
@@ -161,7 +179,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
         return NextResponse.next();
     }
 
-    const locale = getLocale(request);
+    const locale = getLocale(request, isBot);
     request.nextUrl.pathname = `/${locale}${pathname}`;
     return NextResponse.redirect(request.nextUrl);
 }

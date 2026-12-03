@@ -34,6 +34,13 @@ import { PROPERTY_BY_SLUG_QUERY } from "@/sanity/lib/queries";
 import { Property, properties } from "@/data/properties";
 import { fetchLocalSandboxPropertyBySlug, getPhase4BackendBaseUrl, isLocalSandboxEnabled } from "@/lib/localSandbox";
 import { fetchOfficialWhatsAppContact } from "@/lib/officialWhatsApp";
+import {
+    buildInternationalHreflang,
+    buildPropertySemanticKeywords,
+    getOpenGraphLocales,
+    INTERNATIONAL_AREA_SERVED,
+    OFFICIAL_SOCIAL_SAME_AS,
+} from "@/lib/seoInternational";
 
 interface PublicPropertySeoPayload {
     property_found?: boolean;
@@ -52,6 +59,8 @@ interface PublicPropertySeoPayload {
         language: string;
         upload_date: string;
         explicitly_featured?: boolean;
+        keywords?: string[];
+        target_markets?: string[];
     } | null;
     faq_items?: { q: string; a: string }[];
     organization?: {
@@ -59,6 +68,7 @@ interface PublicPropertySeoPayload {
         url: string;
         telephone: string;
         areaServed: string;
+        availableLanguage?: string[];
     };
 }
 
@@ -289,81 +299,29 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
             : `Descubra ${translatedTitleText} en Punta Cana. Oportunidad de inversión inmobiliaria de lujo con alta rentabilidad en República Dominicana.`);
 
     const description = cleanDesc.length >= 20 ? cleanDesc.slice(0, 160) : fallbackDesc;
-    
-    let keywordList = seo?.keywords ? seo.keywords[lang as 'en' | 'es' | 'fr'] : [];
-    if (!keywordList || keywordList.length === 0) {
-        const loc = property.locationLabel || 'Punta Cana';
-        
-        if (property.status === 'rent') {
-            if (lang === 'en') {
-                keywordList = [
-                    `Punta Cana ${property.type} for rent`,
-                    `${translatedTitleText}`,
-                    `Rent in ${loc}`,
-                    ...(pricingMeta.hasNightly ? [`Nightly rental ${loc}`, `Vacation rental Punta Cana`] : []),
-                    ...(pricingMeta.hasMonthly ? [`Monthly rental ${loc}`, `Long term rental Punta Cana`] : []),
-                ];
-            } else if (lang === 'fr') {
-                keywordList = [
-                    `Location ${property.type === 'villa' ? 'villa' : 'appartement'} Punta Cana`,
-                    `${translatedTitleText}`,
-                    `Location à ${loc}`,
-                    ...(pricingMeta.hasNightly ? [`Location par nuit ${loc}`, `Location saisonnière Punta Cana`] : []),
-                    ...(pricingMeta.hasMonthly ? [`Location mensuelle ${loc}`, `Location longue durée Punta Cana`] : []),
-                ];
-            } else {
-                keywordList = [
-                    `${property.type === 'villa' ? 'Villa' : 'Apartamento'} en renta en ${loc}`,
-                    `${translatedTitleText}`,
-                    `Alquiler en ${loc}`,
-                    ...(pricingMeta.hasNightly ? [`Renta por noches ${loc}`, `Renta vacacional Punta Cana`] : []),
-                    ...(pricingMeta.hasMonthly ? [`Renta mensual ${loc}`, `Alquiler a largo plazo en ${loc}`] : []),
-                ];
-            }
-        } else if (lang === 'en') {
-             keywordList = [
-                 `Punta Cana ${property.type} for sale`,
-                 `${property.title}`,
-                 `${property.type} in ${loc}`,
-                 `Dominican Republic Real Estate`,
-                 `Buy property in Punta Cana`
-             ];
-             if (property.type === 'land') keywordList.push(`Land for hotel development ${loc}`, `Beachfront land for sale`, `Plots in ${loc}`);
-             if (property.type === 'commercial') keywordList.push(`Commercial real estate ${loc}`, `Retail space Punta Cana`, `Invest in commercial properties DR`);
-             if (property.type === 'condohotel') keywordList.push(`Condo hotel for sale ${loc}`, `Hotel investment Punta Cana`, `Resort for sale Dominican Republic`, `High ROI condo hotel`);
-             if (property.type === 'resorts' || property.title.toLowerCase().includes('hotel')) keywordList.push(`Hotels for sale Dominican Republic`, `Resorts for sale in Punta Cana`);
-             if (loc.toLowerCase().includes('miches')) keywordList.push(`Invest in Miches`, `Hotels for sale in Miches`, `Land for hotel development Miches`);
-        } else if (lang === 'fr') {
-             keywordList = [
-                 `Achat ${property.type === 'villa' ? 'villa' : (property.type === 'land' ? 'terrain' : (property.type === 'commercial' ? 'local commercial' : 'appartement'))} Punta Cana`,
-                 `${property.title}`,
-                 `${property.type === 'land' ? 'acheter un terrain' : 'acheter une propriété'} à ${loc}`,
-                 `Immobilier République Dominicaine`,
-                 `Investissement à Punta Cana`
-             ];
-             if (property.type === 'land') keywordList.push(`Terrains de développement hôtelier ${loc}`, `Terrain en bord de mer à vendre`, `Terrains à vendre à ${loc}`);
-             if (property.type === 'commercial') keywordList.push(`Immobilier commercial ${loc}`, `Local commercial Punta Cana`, `Investir dans l'immobilier commercial République Dominicaine`);
-             if (property.type === 'condohotel') keywordList.push(`Condo-hôtel à vendre ${loc}`, `Investissement hôtelier Punta Cana`, `Hôtel à vendre République Dominicaine`, `Condo-hôtel haut rendement`);
-             if (property.type === 'resorts' || property.title.toLowerCase().includes('hotel')) keywordList.push(`Hôtels à vendre République Dominicaine`, `Resorts à vendre à Punta Cana`);
-             if (loc.toLowerCase().includes('miches')) keywordList.push(`Investir à Miches`, `Hôtels à vendre à Miches`, `Terrain pour développement hôtelier Miches`);
-        } else {
-             keywordList = [
-                 `${property.type === 'villa' ? 'Villa' : (property.type === 'land' ? 'Terreno' : (property.type === 'commercial' ? 'Local Comercial' : 'Apartamento'))} en venta en Punta Cana`,
-                 `${property.title}`,
-                 `${property.type === 'land' ? 'Comprar Terreno' : 'Comprar Propiedad'} en ${loc}`,
-                 `Bienes Raíces República Dominicana`,
-                 `Inversión en Punta Cana`
-             ];
-             if (property.type === 'land') keywordList.push(`Terrenos para construir hoteles en las playas`, `Solares en venta en ${loc}`, `Especialista en terrenos República Dominicana`, `Terreno para desarrollar hoteles`);
-             if (property.type === 'commercial') keywordList.push(`Locales comerciales en ${loc}`, `Inversión comercial Punta Cana`);
-             if (property.type === 'condohotel') keywordList.push(`Condo hotel en venta`, `Inversión hotelera Punta Cana`, `Apartahotel en venta`);
-             if (property.type === 'resorts' || property.title.toLowerCase().includes('hotel')) keywordList.push(`Hoteles en ventas`, `Resort en venta en Punta Cana`);
-             if (loc.toLowerCase().includes('miches')) keywordList.push(`Inversiones en Miches`, `Hoteles en Miches en ventas`, `Terreno para desarrollar hoteles en Miches`);
-        }
-    }
+
+    const rawCustomKw = seo?.keywords?.[lang as 'en' | 'es' | 'fr'];
+    const customSeoKeywords: string[] = Array.isArray(rawCustomKw) ? rawCustomKw : [];
+    const keywordList = buildPropertySemanticKeywords(
+        {
+            title: property.title,
+            localizedTitle: translatedTitleText,
+            type: property.type,
+            status: property.status,
+            locationLabel: property.locationLabel || 'Punta Cana',
+            beds: property.beds,
+            price: property.price,
+            descriptionText: cleanDesc,
+            hasNightly: pricingMeta.hasNightly,
+            hasMonthly: pricingMeta.hasMonthly,
+        },
+        lang,
+        customSeoKeywords
+    );
     const keywords = keywordList.join(', ');
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.puntacanainvestmentsrd.com';
     const canonicalUrl = `${baseUrl}/${lang}/properties/${slug}`;
+    const ogLocales = getOpenGraphLocales(lang);
 
     const statusText = property.status === 'rent' ? (lang === 'fr' ? 'LOCATION' : lang === 'es' ? 'ALQUILER' : 'RENT') : (lang === 'fr' ? 'VENTE' : lang === 'es' ? 'VENTA' : 'SALE');
     const socialTitle = `[${statusText} - ${metaPriceText}] ${cleanTitle} | Punta Cana Investments`;
@@ -396,7 +354,8 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
                     alt: mainAlt,
                 }
             ],
-            locale: lang === 'fr' ? 'fr_FR' : lang === 'es' ? 'es_DO' : 'en_US',
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
             type: 'website',
             siteName: 'Punta Cana Investments',
         },
@@ -408,12 +367,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
         },
         alternates: {
             canonical: canonicalUrl,
-            languages: {
-                en: `${baseUrl}/en/properties/${slug}`,
-                es: `${baseUrl}/es/properties/${slug}`,
-                fr: `${baseUrl}/fr/properties/${slug}`,
-                'x-default': `${baseUrl}/en/properties/${slug}`
-            }
+            languages: buildInternationalHreflang(baseUrl, `/properties/${slug}`),
         }
     };
 }
@@ -602,12 +556,30 @@ function generateJsonLd(
         }
     };
 
+    const semanticKeywords = buildPropertySemanticKeywords(
+        {
+            title: property.title,
+            localizedTitle,
+            type: property.type,
+            status: property.status,
+            locationLabel: property.locationLabel || 'Punta Cana',
+            beds: property.beds,
+            price: property.price,
+            descriptionText: cleanDesc,
+            hasNightly: pricingLd.hasNightly,
+            hasMonthly: pricingLd.hasMonthly,
+        },
+        lang
+    );
+
     const listingNode: Record<string, any> = {
         '@type': 'RealEstateListing',
         '@id': `${listingUrl}#listing`,
         url: listingUrl,
         name: localizedTitle,
         description: cleanDesc ? (cleanDesc.length > 250 ? cleanDesc.slice(0, 250) + '...' : cleanDesc) : localizedTitle,
+        inLanguage: lang,
+        keywords: semanticKeywords.join(', '),
         mainEntity: propertyEntity,
         offers: offer
     };
@@ -618,7 +590,9 @@ function generateJsonLd(
         name: seoPayload?.organization?.name || 'Punta Cana Investments',
         url: seoPayload?.organization?.url || baseUrl,
         telephone: seoPayload?.organization?.telephone || '+1-829-408-4322',
-        areaServed: seoPayload?.organization?.areaServed || 'Punta Cana, Cap Cana, Bávaro, Miches, Dominican Republic',
+        sameAs: OFFICIAL_SOCIAL_SAME_AS,
+        availableLanguage: seoPayload?.organization?.availableLanguage || ['Spanish', 'English', 'French'],
+        areaServed: INTERNATIONAL_AREA_SERVED,
     };
 
     const graph: Record<string, any>[] = [listingNode, orgNode];
@@ -626,6 +600,9 @@ function generateJsonLd(
     const fv = seoPayload?.featured_video;
     const effectiveVideoUrl = (fv?.content_url || property.videoUrl || '').trim();
     if (effectiveVideoUrl) {
+        const videoKwList = Array.isArray(fv?.keywords) && fv!.keywords!.length > 0
+            ? fv!.keywords!
+            : semanticKeywords.slice(0, 14);
         graph.push({
             '@type': 'VideoObject',
             '@id': `${listingUrl}#video`,
@@ -634,9 +611,23 @@ function generateJsonLd(
             thumbnailUrl: fv?.thumbnail_url || property.image || `${baseUrl}/og-image.jpg`,
             contentUrl: effectiveVideoUrl,
             embedUrl: listingUrl,
+            ...(effectiveVideoUrl.toLowerCase().includes('.mp4') ? { encodingFormat: 'video/mp4' } : {}),
             uploadDate: fv?.upload_date || new Date().toISOString(),
             ...(fv?.duration_iso ? { duration: fv.duration_iso } : {}),
             inLanguage: fv?.language || lang,
+            isFamilyFriendly: true,
+            keywords: videoKwList.join(', '),
+            about: { '@id': `${listingUrl}#property` },
+            contentLocation: {
+                '@type': 'Place',
+                name: `${property.locationLabel || 'Punta Cana'}, Dominican Republic`,
+                address: {
+                    '@type': 'PostalAddress',
+                    addressLocality: property.locationLabel || 'Punta Cana',
+                    addressRegion: 'La Altagracia',
+                    addressCountry: 'DO',
+                },
+            },
             publisher: { '@id': `${baseUrl}/#organization` },
         });
     }
@@ -646,6 +637,7 @@ function generateJsonLd(
         graph.push({
             '@type': 'FAQPage',
             '@id': `${listingUrl}#faq`,
+            inLanguage: lang,
             mainEntity: faqs.map((item) => ({
                 '@type': 'Question',
                 name: item.q,

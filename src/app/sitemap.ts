@@ -5,6 +5,7 @@ import { mapSanityProperty, mapSanityPost } from "@/sanity/lib/mappers";
 import { Property, properties as localProperties } from "@/data/properties";
 import { BlogPost, blogPosts as localPosts } from "@/data/blog";
 import { fetchLocalSandboxCatalog, mapSandboxBlogPosts } from "@/lib/localSandbox";
+import { buildInternationalHreflang } from "@/lib/seoInternational";
 
 // In sandbox mode, always regenerate sitemap dynamically so published vs draft updates appear immediately
 export const dynamic = "force-dynamic";
@@ -83,14 +84,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // Static Pages
     staticRoutes.forEach(route => {
+        const alternateLanguages = buildInternationalHreflang(baseUrl, route);
         languages.forEach(lang => {
-            const alternateLanguages: Record<string, string> = {
-                'x-default': `${baseUrl}/en${route}`,
-            };
-            languages.forEach(l => {
-                alternateLanguages[l] = `${baseUrl}/${l}${route}`;
-            });
-
             sitemapEntries.push({
                 url: `${baseUrl}/${lang}${route}`,
                 lastModified: new Date(),
@@ -105,19 +100,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // Property Pages
     allProperties.forEach(property => {
+        const alternateLanguages = buildInternationalHreflang(baseUrl, `/properties/${property.slug}`);
         languages.forEach(lang => {
-            const alternateLanguages: Record<string, string> = {
-                'x-default': `${baseUrl}/en/properties/${property.slug}`,
-            };
-            languages.forEach(l => {
-                alternateLanguages[l] = `${baseUrl}/${l}/properties/${property.slug}`;
-            });
-
             sitemapEntries.push({
                 url: `${baseUrl}/${lang}/properties/${property.slug}`,
-                lastModified: new Date(), // Ideal if we had updatedAt from Sanity
+                lastModified: new Date(),
                 changeFrequency: 'daily',
-                priority: 0.8,
+                priority: 0.9,
                 alternates: {
                     languages: alternateLanguages
                 }
@@ -138,15 +127,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ];
 
     servicesList.forEach(serviceItem => {
+        const alternateLanguages = buildInternationalHreflang(baseUrl, {
+            es: `/services/${serviceItem.es}`,
+            en: `/services/${serviceItem.en}`,
+            fr: `/services/${serviceItem.fr}`,
+        });
         languages.forEach(lang => {
             const currentSlug = serviceItem[lang as "es" | "en" | "fr"];
-            const alternateLanguages: Record<string, string> = {
-                "x-default": `${baseUrl}/en/services/${serviceItem.en}`,
-                es: `${baseUrl}/es/services/${serviceItem.es}`,
-                en: `${baseUrl}/en/services/${serviceItem.en}`,
-                fr: `${baseUrl}/fr/services/${serviceItem.fr}`,
-            };
-
             sitemapEntries.push({
                 url: `${baseUrl}/${lang}/services/${currentSlug}`,
                 lastModified: new Date(),
@@ -170,14 +157,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ];
 
     investmentModelsList.forEach(modelSlug => {
+        const alternateLanguages = buildInternationalHreflang(baseUrl, `/investments/${modelSlug}`);
         languages.forEach(lang => {
-            const alternateLanguages: Record<string, string> = {
-                "x-default": `${baseUrl}/en/investments/${modelSlug}`,
-                es: `${baseUrl}/es/investments/${modelSlug}`,
-                en: `${baseUrl}/en/investments/${modelSlug}`,
-                fr: `${baseUrl}/fr/investments/${modelSlug}`,
-            };
-
             sitemapEntries.push({
                 url: `${baseUrl}/${lang}/investments/${modelSlug}`,
                 lastModified: new Date(),
@@ -192,14 +173,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // Blog Post Pages
     allPosts.forEach(post => {
+        const alternateLanguages = buildInternationalHreflang(baseUrl, `/blog/${post.slug}`);
         languages.forEach(lang => {
-            const alternateLanguages: Record<string, string> = {
-                'x-default': `${baseUrl}/en/blog/${post.slug}`,
-            };
-            languages.forEach(l => {
-                alternateLanguages[l] = `${baseUrl}/${l}/blog/${post.slug}`;
-            });
-
             sitemapEntries.push({
                 url: `${baseUrl}/${lang}/blog/${post.slug}`,
                 lastModified: new Date(post.publishedAt || new Date()),

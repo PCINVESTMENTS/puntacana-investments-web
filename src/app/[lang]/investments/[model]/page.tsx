@@ -42,6 +42,11 @@ async function resolveInvestmentModel(slug: string) {
 }
 
 import ShareButtons from "@/components/property/ShareButtons";
+import {
+    buildInternationalHreflang,
+    buildSiteKeywords,
+    getOpenGraphLocales,
+} from "@/lib/seoInternational";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string, model: string }> }) {
     const { lang, model } = await params;
@@ -66,10 +71,13 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
         ? [`Investissements ${modelData.slug} Punta Cana`, `${titleText}`, 'Investissement immobilier République Dominicaine', 'Condo-hôtel rentabilité élevée', 'Propriétés en bord de mer Cap Cana']
         : [`Inversiones ${modelData.slug} Punta Cana`, `${titleText}`, 'Inversiones inmobiliarias República Dominicana', 'Condo hotel alta rentabilidad', 'Propiedades frente al mar Cap Cana'];
 
+    const ogLocales = getOpenGraphLocales(lang);
+    const mergedKeywords = buildSiteKeywords(lang, "investments", keywordList);
+
     return {
         title: titleText,
         description: descText,
-        keywords: keywordList.join(', '),
+        keywords: mergedKeywords.join(', '),
         openGraph: {
             title: `${titleText} | Punta Cana Investments`,
             description: descText,
@@ -82,18 +90,14 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
                     alt: titleText,
                 }
             ],
-            locale: lang === 'fr' ? 'fr_FR' : lang === 'es' ? 'es_DO' : 'en_US',
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
             siteName: 'Punta Cana Investments',
             type: 'website',
         },
         alternates: {
             canonical: canonicalUrl,
-            languages: {
-                en: `${baseUrl}/en/investments/${model}`,
-                es: `${baseUrl}/es/investments/${model}`,
-                fr: `${baseUrl}/fr/investments/${model}`,
-                'x-default': `${baseUrl}/en/investments/${model}`
-            }
+            languages: buildInternationalHreflang(baseUrl, `/investments/${model}`),
         }
     };
 }

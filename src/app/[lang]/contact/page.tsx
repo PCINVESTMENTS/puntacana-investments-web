@@ -1,35 +1,41 @@
 import type { Metadata } from "next";
+import {
+    buildInternationalHreflang,
+    buildSiteKeywords,
+    getOpenGraphLocales,
+} from "@/lib/seoInternational";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: "es" | "en" | "fr" }> }): Promise<Metadata> {
     const { lang } = await params;
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.puntacanainvestmentsrd.com";
+    const ogLocales = getOpenGraphLocales(lang);
     const title = lang === "en"
         ? "Contact Our Real Estate Advisors | Punta Cana Investments"
         : lang === "fr"
-        ? "Contactez Nos Conseillers Immobiliers | Punta Cana Investments"
+        ? "Contactez Nos Conseillers Immobiliers Francophones | Punta Cana Investments"
         : "Contacte a Nuestros Asesores Inmobiliarios | Punta Cana Investments";
     const description = lang === "en"
         ? "Get in touch with our team of luxury real estate advisors in Punta Cana and Cap Cana. Personalized guidance for buyers and investors."
         : lang === "fr"
-        ? "Contactez notre équipe de conseillers en immobilier de luxe à Punta Cana et Cap Cana. Conseils personnalisés pour acheteurs et investisseurs."
+        ? "Contactez notre équipe francophone à Punta Cana et Cap Cana. Accompagnement privé pour investisseurs du Québec, Canada, France, Martinique, Guadeloupe, Saint-Barthélemy et Suisse."
         : "Póngase en contacto con nuestro equipo de asesores inmobiliarios de lujo en Punta Cana y Cap Cana. Asesoría personalizada para compradores e inversionistas.";
 
     return {
         title,
         description,
+        keywords: buildSiteKeywords(lang, "contact"),
         alternates: {
             canonical: `${baseUrl}/${lang}/contact`,
-            languages: {
-                es: `${baseUrl}/es/contact`,
-                en: `${baseUrl}/en/contact`,
-                fr: `${baseUrl}/fr/contact`,
-                "x-default": `${baseUrl}/en/contact`,
-            },
+            languages: buildInternationalHreflang(baseUrl, "/contact"),
         },
         openGraph: {
             title,
             description,
             url: `${baseUrl}/${lang}/contact`,
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
+            siteName: "Punta Cana Investments",
+            type: "website",
             images: [`${baseUrl}/images/og-home-luxury.webp`],
         },
     };

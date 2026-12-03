@@ -11,6 +11,11 @@ import Image from "next/image";
 import { FaCalendarAlt, FaArrowRight } from "react-icons/fa";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
 import type { Metadata } from "next";
+import {
+    buildInternationalHreflang,
+    buildSiteKeywords,
+    getOpenGraphLocales,
+} from "@/lib/seoInternational";
 
 interface BlogListingPageProps {
     params: Promise<{
@@ -25,22 +30,24 @@ export async function generateMetadata({ params }: BlogListingPageProps): Promis
     const { lang } = await params;
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.puntacanainvestmentsrd.com';
     const canonicalUrl = `${baseUrl}/${lang}/blog`;
+    const ogLocales = getOpenGraphLocales(lang);
 
     const title = lang === 'en'
         ? "Blog & Real Estate Guides | Punta Cana Investments"
         : lang === 'fr'
-        ? "Blog & Guides Immobiliers | Punta Cana Investments"
+        ? "Blog & Guides Immobiliers Francophones | Punta Cana Investments"
         : "Blog y Guías Inmobiliarias | Punta Cana Investments";
 
     const description = lang === 'en'
         ? "Insights, guides, and news about the luxury real estate market in Punta Cana."
         : lang === 'fr'
-        ? "Analyses, guides et actualités sur le marché immobilier de luxe à Punta Cana."
+        ? "Analyses, guides d'achat et actualités immobilières à Punta Cana pour les investisseurs du Québec, Canada, France, Martinique, Guadeloupe et Europe."
         : "Análisis, guías y noticias sobre el mercado inmobiliario de lujo en Punta Cana.";
 
     return {
         title,
         description,
+        keywords: buildSiteKeywords(lang, "blog"),
         openGraph: {
             title,
             description,
@@ -53,18 +60,14 @@ export async function generateMetadata({ params }: BlogListingPageProps): Promis
                     alt: title,
                 }
             ],
-            locale: lang === 'fr' ? 'fr_FR' : lang === 'es' ? 'es_DO' : 'en_US',
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
             siteName: 'Punta Cana Investments',
             type: 'website',
         },
         alternates: {
             canonical: canonicalUrl,
-            languages: {
-                en: `${baseUrl}/en/blog`,
-                es: `${baseUrl}/es/blog`,
-                fr: `${baseUrl}/fr/blog`,
-                'x-default': `${baseUrl}/en/blog`
-            }
+            languages: buildInternationalHreflang(baseUrl, "/blog"),
         }
     };
 }

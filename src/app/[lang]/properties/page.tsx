@@ -13,6 +13,11 @@ import {
     mapWebManagerLocations,
 } from "@/lib/localSandbox";
 import type { Metadata } from "next";
+import {
+    buildInternationalHreflang,
+    buildSiteKeywords,
+    getOpenGraphLocales,
+} from "@/lib/seoInternational";
 
 // Instant real-time reflection in local sandbox mode
 export const dynamic = "force-dynamic";
@@ -25,42 +30,63 @@ export async function generateMetadata({
     const { lang } = await params;
     // searchParams removed to ensure static stability during build
 
-    const dict = await getDictionary(lang);
+    await getDictionary(lang);
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.puntacanainvestmentsrd.com';
+    const ogLocales = getOpenGraphLocales(lang);
 
     const title = lang === 'en'
         ? "Properties for Sale in Punta Cana | Luxury Villas & Condos"
         : lang === 'fr'
-        ? "Propriétés à Vendre à Punta Cana | Villas de Luxe et Appartements"
+        ? "Propriétés à Vendre à Punta Cana | Villas de Luxe, Cap Cana & Puntacana Resort"
         : "Propiedades en Venta en Punta Cana | Villas y Apartamentos de Lujo";
 
     const description = lang === 'en'
-        ? "Explore exclusive properties for sale in Punta Cana, including luxury beachfront villas in Cap Cana, modern condos in Bavaro, and Macao beach real estate."
+        ? "Explore exclusive luxury villas, beachfront estates, and high-ROI condos in Punta Cana, Cap Cana, Puntacana Resort & Club, Bavaro, and Miches."
         : lang === 'fr'
-        ? "Explorez des propriétés exclusives à vendre à Punta Cana, y compris des villas de luxe en bord de mer à Cap Cana, des appartements modernes à Bavaro et l'immobilier à Macao."
-        : "Explora propiedades exclusivas en venta en Punta Cana, incluyendo villas de lujo frente al mar en Cap Cana, apartamentos modernos en Bávaro y bienes raíces en Macao.";
+        ? "Explorez nos villas de luxe, propriétés vue golf ou lac à Cap Cana, Puntacana Resort & Club et Bávaro. Conseil immobilier francophone dédié aux investisseurs du Québec, Canada, France, Martinique, Guadeloupe et Saint-Barthélemy."
+        : "Explora villas de lujo, propiedades frente al mar, campos de golf y apartamentos de inversión en Punta Cana, Cap Cana, Puntacana Resort & Club, Bávaro y Miches.";
 
     return {
         title: title,
         description,
-        keywords: lang === 'es'
-            ? ['Propiedades en venta Punta Cana', 'Villas de lujo frente al mar Punta Cana', 'Apartamentos en Cap Cana', 'invertir en Cap Cana', 'Bávaro real estate', 'proyectos inmobiliarios en Macao', 'Casas en Cocotal', 'Apartamentos céntricos Punta Cana']
-            : lang === 'fr'
-            ? ['Appartements à vendre Punta Cana', 'Projets immobiliers Cap Cana', 'Acheter une villa à Punta Cana']
-            : ['Luxury villas for sale in Cap Cana', 'Beachfront condos for sale Punta Cana', 'Cap Cana real estate', 'luxury homes Cap Cana', 'Macao beach properties', 'Cocotal Golf & Country Club real estate', 'Downtown Punta Cana real estate', 'Properties for sale Punta Cana'],
-        // Default robots allow index/follow
+        keywords: buildSiteKeywords(lang, "properties"),
         robots: {
             index: true,
             follow: true,
+            googleBot: {
+                index: true,
+                follow: true,
+                'max-video-preview': -1,
+                'max-image-preview': 'large',
+                'max-snippet': -1,
+            },
+        },
+        openGraph: {
+            title: `${title} | Punta Cana Investments`,
+            description,
+            url: `${baseUrl}/${lang}/properties`,
+            siteName: 'Punta Cana Investments',
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
+            type: 'website',
+            images: [
+                {
+                    url: `${baseUrl}/images/og-home-luxury.webp`,
+                    width: 1200,
+                    height: 630,
+                    alt: title,
+                },
+            ],
+        },
+        twitter: {
+            card: 'summary_large_image',
+            title: `${title} | Punta Cana Investments`,
+            description,
+            images: [`${baseUrl}/images/og-home-luxury.webp`],
         },
         alternates: {
             canonical: `${baseUrl}/${lang}/properties`,
-            languages: {
-                es: `${baseUrl}/es/properties`,
-                en: `${baseUrl}/en/properties`,
-                fr: `${baseUrl}/fr/properties`,
-                'x-default': `${baseUrl}/en/properties`
-            }
+            languages: buildInternationalHreflang(baseUrl, "/properties"),
         }
     };
 }

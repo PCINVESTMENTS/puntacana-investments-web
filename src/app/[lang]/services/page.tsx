@@ -3,6 +3,11 @@ import Navbar from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import ServicesSection from "@/components/home/ServicesSection";
 import { fetchLocalSandboxPhase8, resolvePhase8MediaUrl } from "@/lib/localSandbox";
+import {
+    buildInternationalHreflang,
+    buildSiteKeywords,
+    getOpenGraphLocales,
+} from "@/lib/seoInternational";
 
 export const dynamic = "force-dynamic";
 
@@ -11,27 +16,24 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: 'es
     const dict = await getDictionary(lang);
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.puntacanainvestmentsrd.com';
     const canonicalUrl = `${baseUrl}/${lang}/services`;
+    const ogLocales = getOpenGraphLocales(lang);
 
     const title = lang === 'en'
         ? "Real Estate Legal Advice & Property Management in Punta Cana"
         : lang === 'fr'
-        ? "Conseil Juridique Immobilier et Gestion de Propriétés à Punta Cana"
+        ? "Conseil Juridique Immobilier Francophone & Gestion de Propriétés à Punta Cana"
         : "Asesoría Legal Inmobiliaria y Administración de Propiedades en Punta Cana";
 
     const description = lang === 'en'
         ? "Comprehensive real estate services in Punta Cana. Expert property management, real estate lawyers, and legal advice for a secure investment in the Dominican Republic."
         : lang === 'fr'
-        ? "Services immobiliers complets à Punta Cana. Gestion de propriétés, avocats spécialisés en immobilier et conseils juridiques pour un investissement sûr."
+        ? "Services immobiliers complets en français à Punta Cana : avocats spécialisés, gestion locative et architecture pour investisseurs du Québec, France, Martinique, Guadeloupe et Suisse."
         : "Servicios inmobiliarios integrales en Punta Cana. Administración de propiedades, abogados inmobiliarios y asesoría legal para asegurar tu inversión en la República Dominicana.";
 
     return {
         title: title,
         description,
-        keywords: lang === 'es'
-            ? ['Administración de propiedades Punta Cana', 'Asesoría legal inmobiliaria República Dominicana', 'Abogados inmobiliarios Punta Cana']
-            : lang === 'fr'
-            ? ['Gestion immobilière Punta Cana', 'Avocat immobilier Punta Cana', 'Conseil juridique immobilier République Dominicaine']
-            : ['Punta Cana property management', 'Punta Cana real estate lawyer', 'Dominican Republic real estate legal advice'],
+        keywords: buildSiteKeywords(lang, "services"),
         openGraph: {
             title: `${title} | Punta Cana Investments`,
             description,
@@ -44,18 +46,14 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: 'es
                     alt: dict.sections.services.title,
                 }
             ],
-            locale: lang === 'fr' ? 'fr_FR' : lang === 'es' ? 'es_DO' : 'en_US',
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
             siteName: 'Punta Cana Investments',
             type: 'website',
         },
         alternates: {
             canonical: canonicalUrl,
-            languages: {
-                en: `${baseUrl}/en/services`,
-                es: `${baseUrl}/es/services`,
-                fr: `${baseUrl}/fr/services`,
-                'x-default': `${baseUrl}/en/services`
-            }
+            languages: buildInternationalHreflang(baseUrl, "/services"),
         }
     };
 }

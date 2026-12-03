@@ -8,6 +8,11 @@ import ReadMore from "@/components/ui/ReadMore";
 import { getDictionary } from "@/dictionaries/get-dictionary";
 import { fetchLocalSandboxPhase7, getCleanPreviewFlags, resolvePhase7MediaUrl } from "@/lib/localSandbox";
 import type { Metadata } from "next";
+import {
+  buildInternationalHreflang,
+  deduplicateKeywords,
+  getOpenGraphLocales,
+} from "@/lib/seoInternational";
 
 export const dynamic = "force-dynamic";
 
@@ -52,10 +57,20 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: 'es
         "Terrenos en Miches", "Punta Cana Investments", "PCI Construction Group", "Proyectos sobre plano Miches"
       ];
 
+  const ogLocales = getOpenGraphLocales(lang);
+  const geoKeywords = lang === 'fr'
+    ? [
+        ...keywords,
+        "Investir à Miches depuis le Québec Canada",
+        "Immobilier Miches investisseurs France Martinique Guadeloupe",
+        "Éco-luxe Caraïbes Saint-Barthélemy Suisse Belgique Monaco",
+      ]
+    : keywords;
+
   return {
     title,
     description,
-    keywords,
+    keywords: deduplicateKeywords(geoKeywords, 32),
     robots: {
         index: true,
         follow: true,
@@ -70,7 +85,9 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: 'es
             height: 630,
             alt: "Miches Eco Resort Masterplan"
         }],
-        locale: lang === 'fr' ? 'fr_FR' : lang === 'es' ? 'es_DO' : 'en_US',
+        locale: ogLocales.locale,
+        alternateLocale: ogLocales.alternateLocale,
+        siteName: "Punta Cana Investments",
         type: 'website',
     },
     twitter: {
@@ -81,12 +98,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: 'es
     },
     alternates: {
         canonical: url,
-        languages: {
-            'es': `${baseUrl}/es/futuros-proyectos`,
-            'en': `${baseUrl}/en/futuros-proyectos`,
-            'fr': `${baseUrl}/fr/futuros-proyectos`,
-            'x-default': `${baseUrl}/en/futuros-proyectos`,
-        },
+        languages: buildInternationalHreflang(baseUrl, "/futuros-proyectos"),
     }
   };
 }

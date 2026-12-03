@@ -7,6 +7,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { FaCheck, FaArrowRight } from "react-icons/fa";
 import { fetchLocalSandboxPhase8, resolvePhase8MediaUrl } from "@/lib/localSandbox";
+import { buildInternationalHreflang, getOpenGraphLocales } from "@/lib/seoInternational";
 
 export const dynamic = "force-dynamic";
 
@@ -114,6 +115,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
 
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.puntacanainvestmentsrd.com";
     const canonicalUrl = `${baseUrl}/${currentLang}/services/${targetSlug}`;
+    const ogLocales = getOpenGraphLocales(currentLang);
 
     return {
         title: service.title,
@@ -139,18 +141,18 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
                     alt: service.title,
                 }
             ],
-            locale: currentLang === "fr" ? "fr_FR" : currentLang === "es" ? "es_DO" : "en_US",
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
             siteName: "Punta Cana Investments",
             type: "website",
         },
         alternates: {
             canonical: canonicalUrl,
-            languages: {
-                en: `${baseUrl}/en/services/${enSlug}`,
-                es: `${baseUrl}/es/services/${esSlug}`,
-                fr: `${baseUrl}/fr/services/${frSlug}`,
-                "x-default": `${baseUrl}/en/services/${enSlug}`
-            }
+            languages: buildInternationalHreflang(baseUrl, {
+                es: `/services/${esSlug}`,
+                en: `/services/${enSlug}`,
+                fr: `/services/${frSlug}`,
+            }),
         }
     };
 }

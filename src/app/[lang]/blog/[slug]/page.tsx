@@ -13,6 +13,11 @@ import BlogArticleView from "@/components/blog/BlogArticleView";
 import { client } from "@/sanity/lib/client";
 import { POSTS_QUERY, POST_BY_SLUG_QUERY } from "@/sanity/lib/queries";
 import { mapSanityPost } from "@/sanity/lib/mappers";
+import {
+    buildInternationalHreflang,
+    buildSiteKeywords,
+    getOpenGraphLocales,
+} from "@/lib/seoInternational";
 
 interface BlogPostPageProps {
     params: Promise<{
@@ -107,6 +112,9 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
         ? rawKw.split(',').map((k: string) => k.trim()).filter(Boolean)
         : [];
 
+    const ogLocales = getOpenGraphLocales(lang);
+    const mergedKeywords = buildSiteKeywords(lang, "blog", keywordsList);
+
     return {
         title: seoTitle,
         description: seoDesc,
@@ -114,7 +122,8 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
             title: `${seoTitle} | Punta Cana Investments`,
             description: seoDesc,
             url: canonicalUrl,
-            locale: lang === 'fr' ? 'fr_FR' : lang === 'es' ? 'es_DO' : 'en_US',
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
             siteName: 'Punta Cana Investments',
             images: [
                 {
@@ -126,15 +135,10 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
             ],
             type: 'article',
         },
-        keywords: keywordsList,
+        keywords: mergedKeywords,
         alternates: {
             canonical: canonicalUrl,
-            languages: {
-                'es': `${siteUrl}/es/blog/${post.slug}`,
-                'en': `${siteUrl}/en/blog/${post.slug}`,
-                'fr': `${siteUrl}/fr/blog/${post.slug}`,
-                'x-default': `${siteUrl}/en/blog/${post.slug}`,
-            },
+            languages: buildInternationalHreflang(siteUrl, `/blog/${post.slug}`),
         },
     };
 }

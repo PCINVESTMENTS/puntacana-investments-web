@@ -8,6 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { FaGlobe, FaHandshake, FaExternalLinkAlt } from "react-icons/fa";
 import ReadMore from "@/components/ui/ReadMore";
+import { buildInternationalHreflang, getOpenGraphLocales } from "@/lib/seoInternational";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,8 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
         fr: "Découvrez notre réseau exclusif de partenariats stratégiques mondiaux. Nous travaillons avec les meilleurs pour garantir des investissements de haute qualité à Punta Cana.",
     };
 
+    const ogLocales = getOpenGraphLocales(lang);
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.puntacanainvestmentsrd.com";
     return {
         title: titles[lang] || titles.en,
         description: descriptions[lang] || descriptions.en,
@@ -32,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
             "Punta Cana real estate partners",
             "global real estate alliances",
             "inversiones inmobiliarias Punta Cana",
-            "asociados internacionales bienes raices",
+            "partenaires immobiliers Punta Cana Québec France Martinique",
             "luxury real estate network"
         ],
         robots: {
@@ -44,19 +47,16 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
             },
         },
         alternates: {
-            canonical: `https://www.puntacanainvestmentsrd.com/${lang}/partners`,
-            languages: {
-                'es': 'https://www.puntacanainvestmentsrd.com/es/partners',
-                'en': 'https://www.puntacanainvestmentsrd.com/en/partners',
-                'fr': 'https://www.puntacanainvestmentsrd.com/fr/partners',
-                'x-default': 'https://www.puntacanainvestmentsrd.com/en/partners',
-            },
+            canonical: `${baseUrl}/${lang}/partners`,
+            languages: buildInternationalHreflang(baseUrl, "/partners"),
         },
         openGraph: {
             title: titles[lang] || titles.en,
             description: descriptions[lang] || descriptions.en,
-            url: `https://www.puntacanainvestmentsrd.com/${lang}/partners`,
+            url: `${baseUrl}/${lang}/partners`,
             siteName: 'Punta Cana Investments',
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
             images: [
                 {
                     url: '/images/pci-golden-logo.jpg',

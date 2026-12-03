@@ -9,6 +9,11 @@ import Navbar from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { getDictionary } from "@/dictionaries/get-dictionary";
 import { fetchLocalSandboxPhase8, getCleanPreviewFlags, resolvePhase8MediaUrl } from "@/lib/localSandbox";
+import {
+    buildInternationalHreflang,
+    buildSiteKeywords,
+    getOpenGraphLocales,
+} from "@/lib/seoInternational";
 import { FaCheck, FaBuilding, FaHandshake, FaMapMarkedAlt, FaBriefcase, FaHotel, FaCar, FaChartLine, FaStar, FaPen, FaPlane, FaChevronDown } from "react-icons/fa";
 
 export const dynamic = "force-dynamic";
@@ -48,34 +53,27 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: 'es
 
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.puntacanainvestmentsrd.com";
     const canonicalUrl = `${baseUrl}/${lang}/fly-and-buy`;
+    const ogLocales = getOpenGraphLocales(lang);
 
     return {
         title: title,
         description,
-        keywords: isEs
-            ? ["Viajes de inversión Punta Cana", "Tour inmobiliario Punta Cana", "Asesoría personalizada propiedades República Dominicana"]
-            : isFr
-            ? ["Voyage d'investissement Punta Cana", "Tour immobilier République Dominicaine"]
-            : ["Fly and buy property Punta Cana", "Real estate investment tours Punta Cana", "VIP property viewing Dominican Republic"],
+        keywords: buildSiteKeywords(lang, "fly-and-buy"),
         robots: {
             index: true,
             follow: true,
         },
         alternates: {
             canonical: canonicalUrl,
-            languages: {
-                es: `${baseUrl}/es/fly-and-buy`,
-                en: `${baseUrl}/en/fly-and-buy`,
-                fr: `${baseUrl}/fr/fly-and-buy`,
-                "x-default": `${baseUrl}/en/fly-and-buy`,
-            }
+            languages: buildInternationalHreflang(baseUrl, "/fly-and-buy"),
         },
         openGraph: {
             title: `${title} | Punta Cana Investments`,
             description,
             url: canonicalUrl,
             images: [`${baseUrl}/images/fly-and-buy/premium.jpg`],
-            locale: isFr ? "fr_FR" : isEs ? "es_DO" : "en_US",
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
             siteName: "Punta Cana Investments",
             type: "website",
         }

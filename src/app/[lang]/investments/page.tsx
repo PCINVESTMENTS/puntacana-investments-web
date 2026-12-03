@@ -6,34 +6,41 @@ import Link from "next/link";
 import { FaChartLine, FaHandHoldingUsd, FaFileContract, FaArrowRight, FaCity, FaUmbrellaBeach, FaPlane, FaCheck } from "react-icons/fa";
 import { investmentModels } from "@/data/investment-models";
 import { fetchLocalSandboxPhase7, resolvePhase7MediaUrl } from "@/lib/localSandbox";
+import {
+    buildInternationalHreflang,
+    buildSiteKeywords,
+    getOpenGraphLocales,
+} from "@/lib/seoInternational";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }) {
     const { lang } = await params;
     const dict = await getDictionary(lang as "es" | "en" | "fr");
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.puntacanainvestmentsrd.com";
+    const ogLocales = getOpenGraphLocales(lang);
 
     const title = lang === 'en'
         ? "Invest in Punta Cana Real Estate | High ROI & Pre-Construction"
         : lang === 'fr'
-        ? "Investir dans l'Immobilier à Punta Cana | Fort ROI et Sur Plan"
+        ? "Investir dans l'Immobilier à Punta Cana | Fort ROI, Loi CONFOTUR & Sur Plan"
         : "Invertir en Bienes Raíces en República Dominicana | Alto ROI";
 
     const description = lang === 'en'
         ? "Discover the best real estate investment opportunities in Punta Cana. High ROI properties, pre-construction condos, and Airbnb investment models."
         : lang === 'fr'
-        ? "Découvrez les meilleures opportunités d'investissement immobilier à Punta Cana. Propriétés à fort retour sur investissement, appartements sur plan et modèles d'investissement Airbnb."
+        ? "Découvrez les meilleures opportunités d'investissement immobilier en USD à Punta Cana pour investisseurs du Québec, Canada, France, Martinique, Guadeloupe, Saint-Barthélemy, Suisse et Belgique."
         : "Descubre las mejores oportunidades de inversión en bienes raíces en Punta Cana. Propiedades de alto ROI, proyectos en plano y modelos de inversión para Airbnb.";
 
     return {
         title: title,
         description,
-        keywords: lang === 'es'
-            ? ['Invertir en bienes raíces en República Dominicana', 'Proyectos rentables en Punta Cana', 'Comprar apartamento para Airbnb en Punta Cana', 'Proyectos en plano Punta Cana', 'Nuevos desarrollos inmobiliarios Punta Cana']
-            : lang === 'fr'
-            ? ['Projets immobiliers rentables', 'Acheter sur plan Punta Cana', 'Investissement locatif Punta Cana', 'Investir à Punta Cana']
-            : ['High ROI properties Punta Cana', 'Punta Cana Airbnb investment properties', 'Pre-construction condos Punta Cana', 'Off-plan properties for sale Punta Cana', 'New real estate developments Punta Cana'],
+        keywords: buildSiteKeywords(lang, "investments"),
         openGraph: {
             title: `${title} | Punta Cana Investments`,
             description,
+            url: `${baseUrl}/${lang}/investments`,
+            siteName: "Punta Cana Investments",
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
             images: [
                 {
                     url: 'https://www.puntacanainvestmentsrd.com/images/investments/modern-investments-hero.jpg?v=6',
@@ -51,13 +58,8 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
             images: ['https://www.puntacanainvestmentsrd.com/images/investments/modern-investments-hero.jpg?v=6'],
         },
         alternates: {
-            canonical: `https://www.puntacanainvestmentsrd.com/${lang}/investments`,
-            languages: {
-                'es': 'https://www.puntacanainvestmentsrd.com/es/investments',
-                'en': 'https://www.puntacanainvestmentsrd.com/en/investments',
-                'fr': 'https://www.puntacanainvestmentsrd.com/fr/investments',
-                'x-default': 'https://www.puntacanainvestmentsrd.com/en/investments',
-            },
+            canonical: `${baseUrl}/${lang}/investments`,
+            languages: buildInternationalHreflang(baseUrl, "/investments"),
         },
     };
 }

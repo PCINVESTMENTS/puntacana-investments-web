@@ -5,6 +5,7 @@ const Footer = nextDynamic(() => import("@/components/layout/Footer").then(mod =
 import DueDiligenceContent from "./DueDiligenceContent";
 import { Metadata } from "next";
 import { fetchLocalSandboxPhase7, getCleanPreviewFlags } from "@/lib/localSandbox";
+import { buildInternationalHreflang, getOpenGraphLocales } from "@/lib/seoInternational";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: "es
         ? "Diligence raisonnable Punta Cana, KYC investissement République Dominicaine, Formulaire personne physique Cap Cana, Sécurité juridique immobilière RD"
         : "Due diligence Punta Cana, Real estate KYC Dominican Republic, Individual due diligence form Cap Cana, Legal security investments DR";
 
+    const ogLocales = getOpenGraphLocales(lang);
     return {
         title,
         description,
@@ -41,12 +43,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: "es
         },
         alternates: {
             canonical: canonicalUrl,
-            languages: {
-                es: `${baseUrl}/es/investments/due-diligence`,
-                en: `${baseUrl}/en/investments/due-diligence`,
-                fr: `${baseUrl}/fr/investments/due-diligence`,
-                "x-default": `${baseUrl}/en/investments/due-diligence`,
-            }
+            languages: buildInternationalHreflang(baseUrl, "/investments/due-diligence"),
         },
         openGraph: {
             title,
@@ -60,7 +57,8 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: "es
                     alt: title,
                 }
             ],
-            locale: lang === "fr" ? "fr_FR" : lang === "es" ? "es_DO" : "en_US",
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
             siteName: "Punta Cana Investments",
             type: "website",
         }

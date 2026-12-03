@@ -7,6 +7,7 @@ import Image from "next/image";
 import { offMarketDict } from "@/dictionaries/offMarket";
 import { fetchLocalSandboxPhase7, getCleanPreviewFlags, isCloudStagingSimulatedMode, isLocalFileSandbox, resolvePhase7MediaUrl } from "@/lib/localSandbox";
 import type { Metadata } from "next";
+import { buildInternationalHreflang, getOpenGraphLocales } from "@/lib/seoInternational";
 
 export const dynamic = "force-dynamic";
 
@@ -35,22 +36,23 @@ export async function generateMetadata({
         ? 'Accès exclusif à des actifs de grande envergure, des complexes hôteliers et des opportunités de propriétés en difficulté sous stricte réserve commerciale en République Dominicaine.'
         : 'Acceso exclusivo a activos de gran escala, complejos hoteleros y oportunidades de liquidación patrimonial bajo estricta reserva comercial en la República Dominicana.';
 
+    const ogLocales = getOpenGraphLocales(lang);
     return {
         title: title,
         description: description,
         keywords: keywords,
         alternates: {
             canonical: `${baseUrl}/${lang}/investments/off-market`,
-            languages: {
-                es: `${baseUrl}/es/investments/off-market`,
-                en: `${baseUrl}/en/investments/off-market`,
-                fr: `${baseUrl}/fr/investments/off-market`,
-                "x-default": `${baseUrl}/en/investments/off-market`,
-            }
+            languages: buildInternationalHreflang(baseUrl, "/investments/off-market"),
         },
         openGraph: {
             title: title,
             description: description,
+            url: `${baseUrl}/${lang}/investments/off-market`,
+            locale: ogLocales.locale,
+            alternateLocale: ogLocales.alternateLocale,
+            siteName: "Punta Cana Investments",
+            type: "website",
             images: [`${baseUrl}/images/off-market-hero-v3.webp`]
         }
     };
