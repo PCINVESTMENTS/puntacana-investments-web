@@ -989,10 +989,21 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                 raw ? String(raw).replace(/^https?:\/\/(?:127\.0\.0\.1|localhost):\d+(\/demo-media\/)/i, '$1') : '';
                             const studioFeaturedVideo = seoPayload?.featured_video?.content_url ? seoPayload.featured_video : null;
                             const normalizedPropVideo = normalizeLocalDemoUrl(property.videoUrl);
-                            const resolvedVideoUrl = normalizedPropVideo || (studioFeaturedVideo?.content_url || '');
-                            const isStudioFeatured = Boolean(
+                            const studioLangMatch = Boolean(
                                 studioFeaturedVideo &&
-                                (!normalizedPropVideo || normalizedPropVideo === studioFeaturedVideo.content_url)
+                                String(studioFeaturedVideo.language || '').toLowerCase().slice(0, 2) === lang
+                            );
+                            const propVideoIsStudioMp4 = /\/media\/marketing_studio\/videos\//i.test(normalizedPropVideo);
+                            // True multilingual routing: when an official Studio video exists in the visitor's exact language (/es/, /en/, /fr/),
+                            // ALWAYS play that language version (while keeping any custom YouTube/Vimeo override intact).
+                            const useStudioVideo = Boolean(
+                                studioFeaturedVideo && (studioLangMatch || !normalizedPropVideo || propVideoIsStudioMp4)
+                            );
+                            const resolvedVideoUrl = useStudioVideo
+                                ? (studioFeaturedVideo?.content_url || normalizedPropVideo)
+                                : (normalizedPropVideo || studioFeaturedVideo?.content_url || '');
+                            const isStudioFeatured = Boolean(
+                                studioFeaturedVideo && resolvedVideoUrl === studioFeaturedVideo.content_url
                             );
                             const resolvedVideoPoster = isStudioFeatured && studioFeaturedVideo?.thumbnail_url ? studioFeaturedVideo.thumbnail_url : undefined;
                             const resolvedTourUrl = normalizeLocalDemoUrl(property.virtualTourUrl);
