@@ -988,8 +988,13 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                             const normalizeLocalDemoUrl = (raw?: string | null) =>
                                 raw ? String(raw).replace(/^https?:\/\/(?:127\.0\.0\.1|localhost):\d+(\/demo-media\/)/i, '$1') : '';
                             const studioFeaturedVideo = seoPayload?.featured_video?.content_url ? seoPayload.featured_video : null;
-                            const resolvedVideoUrl = normalizeLocalDemoUrl(property.videoUrl) || (studioFeaturedVideo?.content_url || '');
-                            const resolvedVideoPoster = !property.videoUrl && studioFeaturedVideo?.thumbnail_url ? studioFeaturedVideo.thumbnail_url : undefined;
+                            const normalizedPropVideo = normalizeLocalDemoUrl(property.videoUrl);
+                            const resolvedVideoUrl = normalizedPropVideo || (studioFeaturedVideo?.content_url || '');
+                            const isStudioFeatured = Boolean(
+                                studioFeaturedVideo &&
+                                (!normalizedPropVideo || normalizedPropVideo === studioFeaturedVideo.content_url)
+                            );
+                            const resolvedVideoPoster = isStudioFeatured && studioFeaturedVideo?.thumbnail_url ? studioFeaturedVideo.thumbnail_url : undefined;
                             const resolvedTourUrl = normalizeLocalDemoUrl(property.virtualTourUrl);
                             const renderVideo = Boolean(showVideo && resolvedVideoUrl);
                             const renderTour = Boolean(showVirtualTour && resolvedTourUrl);
@@ -999,13 +1004,13 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                     {renderVideo && (
                                         <div
                                             data-property-video-block="true"
-                                            data-studio-featured-video={!property.videoUrl && studioFeaturedVideo ? "true" : "false"}
+                                            data-studio-featured-video={isStudioFeatured ? "true" : "false"}
                                         >
                                             <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
                                                 <h2 className="text-2xl font-serif font-bold text-luxury-gold uppercase tracking-wider">
                                                     Video Tour
                                                 </h2>
-                                                {!property.videoUrl && studioFeaturedVideo && (
+                                                {isStudioFeatured && (
                                                     <span className="text-[11px] uppercase tracking-widest px-2.5 py-1 rounded border border-luxury-gold/40 bg-luxury-gold/10 text-luxury-gold">
                                                         {lang === 'en' ? 'Official Studio Presentation' : lang === 'fr' ? 'Présentation Officielle Studio' : 'Presentación Oficial PCI'}
                                                     </span>
