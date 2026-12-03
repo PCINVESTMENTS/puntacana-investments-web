@@ -100,12 +100,12 @@ function buildSmartMicErrorMessage(err: any, lang: LangCode): string {
 
   if (isPermissionBlocked && isIOS) {
     if (lang === "en") {
-      return "Safari blocked microphone access for this site. Tap ≡ at the bottom → ⋯ → Website Settings → Microphone → Allow (or iPhone Settings → Apps → Safari → Microphone → Ask), then tap Retry.";
+      return "Safari blocked microphone access for this site. Tap ≡ at the bottom → ⋯ → Website Settings → Microphone → Allow (or Settings → Apps → Safari → Microphone → Ask), reload the page (↻), and tap Retry.";
     }
     if (lang === "fr") {
-      return "Safari bloque le micro pour ce site. Touchez ≡ en bas → ⋯ → Réglages du site web → Microphone → Autoriser (ou Réglages → Apps → Safari → Microphone → Demander), puis Réessayer.";
+      return "Safari bloque le micro pour ce site. Touchez ≡ en bas → ⋯ → Réglages du site web → Microphone → Autoriser (ou Réglages → Apps → Safari → Microphone → Demander), rechargez la page (↻), puis Réessayer.";
     }
-    return "Safari tiene bloqueado el micrófono para este sitio. Toca ≡ abajo (junto a puntacanainvestmentsrd.com) → ⋯ → Configuración del sitio web → Micrófono → Permitir (o Ajustes → Apps → Safari → Micrófono → Preguntar) y pulsa Reintentar.";
+    return "Safari tiene bloqueado el micrófono para este sitio. Toca ≡ abajo (junto a puntacanainvestmentsrd.com) → ⋯ → Configuración del sitio web → Micrófono → Permitir (o Ajustes → Apps → Safari → Micrófono → Preguntar), recarga la página (↻) y pulsa Reintentar.";
   }
 
   if (!isPermissionBlocked) {
@@ -733,13 +733,10 @@ export default function AIAssistant({ lang }: { lang: string }) {
     [ensureUnlockedAudioEl, loadingAudioMsgId, playBase64Audio, speakingMsgId, stopSpeaking]
   );
 
-  // Enter True Real-Time Full-Duplex Native Voice Call via Gemini 4 Live (~720ms first audio, zero pre-recorded fillers!)
-  // CRITICAL FOR iOS SAFARI: Unlock AudioContext AND call getUserMedia() directly inside the user's tap gesture
-  // BEFORE awaiting /api/alejandro/live-token, and NEVER call this automatically on load or widget open!
+  // Enter True Real-Time Full-Duplex Native Voice Call via Gemini 4 Live (~600ms first audio, zero pre-recorded fillers!)
+  // CRITICAL FOR iOS SAFARI (iOS 17/18/26): Set play-and-record audioSession and call getUserMedia() SYNCHRONOUSLY FIRST
+  // inside the user's tap gesture (BEFORE creating AudioContext or playing any silent buffer), and use plain `{ audio: true }` on iOS!
   const startLiveVoiceCall = useCallback(async () => {
-    setMicError("");
-    stopSpeaking();
-
     if (
       typeof window === "undefined" ||
       !navigator.mediaDevices ||
@@ -755,40 +752,62 @@ export default function AIAssistant({ lang }: { lang: string }) {
       return;
     }
 
-    // 1. Synchronously create & unlock AudioContext inside tap gesture so iPhone Safari speaker output stays active after await!
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+
+    // 1. Configure iOS 17+/18/26 Safari full-duplex audio routing before touching hardware
+    try {
+      const audioSession = (navigator as any).audioSession;
+      if (audioSession && typeof audioSession === "object") {
+        audioSession.type = "play-and-record";
+      }
+    } catch {
+      // non-blocking
+    }
+
+    // 2. Fire getUserMedia() SYNCHRONOUSLY FIRST inside the tap gesture (never start AudioBuffer playback beforehand on iOS!)
+    const micPromise = navigator.mediaDevices.getUserMedia(
+      isIOS
+        ? { audio: true }
+        : {
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          }
+    );
+
+    // 3. Instantiate AudioContext inside the same synchronous gesture (without starting output until mic resolves)
     let audioCtx: AudioContext;
     try {
       audioCtx = new AudioCtx();
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume().catch(() => {});
-      }
-      const silentBuf = audioCtx.createBuffer(1, 1, 24000);
-      const silentSrc = audioCtx.createBufferSource();
-      silentSrc.buffer = silentBuf;
-      silentSrc.connect(audioCtx.destination);
-      silentSrc.start(0);
     } catch {
+      micPromise.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {});
       setMicError(UI_TEXT[activeLangRef.current].micUnsupported);
       return;
     }
 
-    // 2. Request microphone directly inside user gesture (with safe iPhone/Bluetooth `{ audio: true }` fallback)
+    setMicError("");
+    stopSpeaking();
+
     let micStream: MediaStream;
     try {
       try {
-        micStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
-        });
+        micStream = await micPromise;
       } catch (firstErr: any) {
         const ename = String(firstErr?.name || "");
-        if (ename === "NotAllowedError" || ename === "PermissionDeniedError" || ename === "SecurityError") {
+        if (
+          isIOS ||
+          ename === "NotAllowedError" ||
+          ename === "PermissionDeniedError" ||
+          ename === "SecurityError"
+        ) {
           throw firstErr;
         }
         micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      if (audioCtx.state === "suspended") {
+        await audioCtx.resume().catch(() => {});
       }
     } catch (err: any) {
       try {
