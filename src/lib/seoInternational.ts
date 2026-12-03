@@ -7,6 +7,45 @@ export function getSiteBaseUrl(): string {
 }
 
 /**
+ * Builds a clean, absolute, HTTP-200 social preview image URL (1200x630)
+ * compatible with WhatsApp, iMessage, Facebook, LinkedIn, and X/Twitter.
+ * Fixes Sanity CDN query construction using URL.searchParams (never invalid ".jpg&w=...")
+ * and requests crisp JPEG (fm=jpg, q=82) so WhatsApp/iMessage render thumbnails instantly.
+ */
+export function buildSocialOgImageUrl(rawUrl: string | null | undefined, baseUrl: string): {
+  url: string;
+  type: string;
+} {
+  const origin = (baseUrl || DEFAULT_SITE_URL).replace(/\/+$/, "");
+  const fallback = `${origin}/images/og-home-luxury.webp`;
+  const clean = String(rawUrl || "").trim();
+  if (!clean) {
+    return { url: fallback, type: "image/webp" };
+  }
+
+  try {
+    const parsed = new URL(clean, `${origin}/`);
+    if (parsed.hostname.includes("cdn.sanity.io") || parsed.hostname.includes("images.unsplash.com")) {
+      parsed.searchParams.set("w", "1200");
+      parsed.searchParams.set("h", "630");
+      parsed.searchParams.set("fit", "crop");
+      parsed.searchParams.set("fm", "jpg");
+      parsed.searchParams.set("q", "82");
+      return { url: parsed.toString(), type: "image/jpeg" };
+    }
+    const lowerPath = parsed.pathname.toLowerCase();
+    const mime = lowerPath.endsWith(".png")
+      ? "image/png"
+      : lowerPath.endsWith(".webp")
+      ? "image/webp"
+      : "image/jpeg";
+    return { url: parsed.toString(), type: mime };
+  } catch {
+    return { url: fallback, type: "image/webp" };
+  }
+}
+
+/**
  * Valid IETF BCP-47 (ISO 639-1 + ISO 3166-1 Alpha-2) regional hreflang clusters.
  * Google Search officially supports mapping multiple regional variants to one
  * localized canonical URL, provided every language page declares the full

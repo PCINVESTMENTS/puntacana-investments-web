@@ -37,6 +37,7 @@ import { fetchOfficialWhatsAppContact } from "@/lib/officialWhatsApp";
 import {
     buildInternationalHreflang,
     buildPropertySemanticKeywords,
+    buildSocialOgImageUrl,
     getOpenGraphLocales,
     INTERNATIONAL_AREA_SERVED,
     OFFICIAL_SOCIAL_SAME_AS,
@@ -327,6 +328,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
     const socialTitle = `[${statusText} - ${metaPriceText}] ${cleanTitle} | Punta Cana Investments`;
 
     const mainAlt = (seo as any)?.main_image_alt?.[lang] || property.title;
+    const ogImg = buildSocialOgImageUrl(property.image, baseUrl);
     return {
         title: cleanTitle,
         description: description,
@@ -348,10 +350,12 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
             url: canonicalUrl,
             images: [
                 {
-                    url: property.image.includes('cdn.sanity.io') ? `${property.image}&w=1200&h=630&fit=crop` : property.image,
+                    url: ogImg.url,
+                    secureUrl: ogImg.url,
                     width: 1200,
                     height: 630,
                     alt: mainAlt,
+                    type: ogImg.type,
                 }
             ],
             locale: ogLocales.locale,
@@ -363,7 +367,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
             card: 'summary_large_image',
             title: socialTitle,
             description: description,
-            images: [property.image.includes('cdn.sanity.io') ? `${property.image}&w=1200&h=630&fit=crop` : property.image],
+            images: [ogImg.url],
         },
         alternates: {
             canonical: canonicalUrl,

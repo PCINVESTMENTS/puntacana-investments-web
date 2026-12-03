@@ -95,8 +95,8 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     const ip = request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for') || 'Unknown';
     const country = request.headers.get('x-vercel-ip-country') || 'Unknown';
     const userAgent = request.headers.get('user-agent') || '';
-    // Legitimate Search & Discovery and User-Initiated AI crawlers (excluding training scrapers)
-    const isBot = (/googlebot|google-inspectiontool|bingbot|yandexbot|duckduckbot|slurp|baiduspider|oai-searchbot|chatgpt|claude-searchbot|claude-user|perplexitybot|perplexity-user|applebot/i.test(userAgent)) && !/applebot-extended/i.test(userAgent);
+    // Legitimate Search, Social Link-Preview (WhatsApp/FB/LinkedIn/X/iMessage) & User-Initiated AI crawlers (excluding training scrapers)
+    const isBot = (/googlebot|google-inspectiontool|bingbot|yandexbot|duckduckbot|slurp|baiduspider|oai-searchbot|chatgpt|claude-searchbot|claude-user|perplexitybot|perplexity-user|applebot|whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|pinterest|embedly/i.test(userAgent)) && !/applebot-extended/i.test(userAgent);
 
     // 1. Drop bad bots immediately
     if (SUSPICIOUS_PATHS.some(susp => pathLower.includes(susp))) {

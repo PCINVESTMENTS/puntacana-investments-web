@@ -16,6 +16,7 @@ import { mapSanityPost } from "@/sanity/lib/mappers";
 import {
     buildInternationalHreflang,
     buildSiteKeywords,
+    buildSocialOgImageUrl,
     getOpenGraphLocales,
 } from "@/lib/seoInternational";
 
@@ -114,6 +115,7 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
 
     const ogLocales = getOpenGraphLocales(lang);
     const mergedKeywords = buildSiteKeywords(lang, "blog", keywordsList);
+    const ogImg = buildSocialOgImageUrl(post.mainImage, siteUrl);
 
     return {
         title: seoTitle,
@@ -127,13 +129,21 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
             siteName: 'Punta Cana Investments',
             images: [
                 {
-                    url: post.mainImage || `${siteUrl}/images/og-home-luxury.webp`,
+                    url: ogImg.url,
+                    secureUrl: ogImg.url,
                     width: 1200,
                     height: 630,
                     alt: coverAlt,
+                    type: ogImg.type,
                 }
             ],
             type: 'article',
+        },
+        twitter: {
+            card: 'summary_large_image',
+            title: `${seoTitle} | Punta Cana Investments`,
+            description: seoDesc,
+            images: [ogImg.url],
         },
         keywords: mergedKeywords,
         alternates: {
