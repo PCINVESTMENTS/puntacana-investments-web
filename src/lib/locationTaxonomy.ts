@@ -1133,6 +1133,26 @@ export const LOCATION_SUBZONES: LocationSubzone[] = [
       fr: "Sanctuaire naturel le long de la rivière cristalline Mójica à Miches, futur site de Miches Eco-Resort 2027 (Liste d'Attente VIP).",
     },
   },
+  {
+    slug: "nisibon",
+    parentSlug: "miches",
+    alsoUnderParents: ["puntacana", "uveroalto", "higuey"],
+    group: { es: "Zonas de Miches", en: "Miches Zones", fr: "Zones de Miches" },
+    label: {
+      es: "Nisibón / Las Lagunas de Nisibón",
+      en: "Nisibón / Las Lagunas de Nisibón",
+      fr: "Nisibón / Las Lagunas de Nisibón",
+    },
+    matchers: ["nisibon", "nisibón", "the reserve at nisibon", "las lagunas de nisibon"],
+    indexInSitemap: true,
+    lat: 18.8820,
+    lng: -68.6780,
+    editorial: {
+      es: "Santuario ecológico entre Punta Cana, Uvero Alto y Miches con solares y villas rodeadas de naturaleza, vistas al mar y la montaña en The Reserve at Nisibón.",
+      en: "Ecological sanctuary between Punta Cana, Uvero Alto, and Miches offering residential lots and nature villas with ocean and mountain views at The Reserve at Nisibón.",
+      fr: "Sanctuaire écologique entre Punta Cana, Uvero Alto et Miches offrant terrains résidentiels et villas nature avec vue mer et montagne à The Reserve at Nisibón.",
+    },
+  },
 
   // ======================== CASA DE CAMPO ========================
   {

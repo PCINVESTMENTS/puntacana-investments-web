@@ -26,6 +26,12 @@ import PropertyCommercialDetails from "@/components/property/PropertyCommercialD
 import FavoriteButton from "@/components/property/FavoriteButton";
 import PropertyAdvisorCard from "@/components/property/PropertyAdvisorCard";
 import { getRentalPricingSummary } from "@/lib/propertyPricing";
+import {
+    getPropertyTypologies,
+    getTypologyLocalizedName,
+    getTypologyPriceRange,
+} from "@/lib/propertyTypologies";
+import PropertyTypologyDetailClient from "@/components/property/PropertyTypologyDetailClient";
 
 // Sanity imports
 import { client } from "@/sanity/lib/client";
@@ -588,6 +594,38 @@ function generateJsonLd(
         customSeoKeywordsLd
     );
 
+    const ldTypologies = getPropertyTypologies(property);
+    const ldOffers: Record<string, any> =
+        !isRent && ldTypologies.length >= 2
+            ? (() => {
+                  const range = getTypologyPriceRange(property);
+                  return {
+                      '@type': 'AggregateOffer',
+                      '@id': `${listingUrl}#offers`,
+                      url: listingUrl,
+                      priceCurrency: offerCurrency,
+                      lowPrice: range.low,
+                      highPrice: range.high,
+                      offerCount: ldTypologies.length,
+                      offers: ldTypologies.map((t) => ({
+                          '@type': 'Offer',
+                          name: `${localizedTitle} — ${getTypologyLocalizedName(t, lang)}`,
+                          url: `${listingUrl}?modelo=${encodeURIComponent(t.id)}`,
+                          price: t.price,
+                          priceCurrency: offerCurrency,
+                          businessFunction: 'http://purl.org/goodrelations/v1#Sell',
+                          itemOffered: {
+                              '@type': 'SingleFamilyResidence',
+                              name: getTypologyLocalizedName(t, lang),
+                              ...(t.beds > 0 ? { numberOfRooms: t.beds, numberOfBedrooms: t.beds } : {}),
+                              ...(t.baths > 0 ? { numberOfBathroomsTotal: t.baths } : {}),
+                              ...(t.area > 0 ? { floorSize: { '@type': 'QuantitativeValue', value: t.area, unitCode: 'MTK' } } : {}),
+                          },
+                      })),
+                  };
+              })()
+            : offer;
+
     const listingNode: Record<string, any> = {
         '@type': 'RealEstateListing',
         '@id': `${listingUrl}#listing`,
@@ -597,7 +635,7 @@ function generateJsonLd(
         inLanguage: lang,
         keywords: semanticKeywords.join(', '),
         mainEntity: propertyEntity,
-        offers: offer
+        offers: ldOffers
     };
 
     const orgNode: Record<string, any> = {
@@ -779,6 +817,146 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
             return (match && match[altField]) || `${translatedTitle} #${idx + 1}`;
         })
         : undefined;
+
+    const pageTypologies = getPropertyTypologies(property);
+    if (pageTypologies.length >= 2) {
+        const disp = ((property as any)?.display || (property as any)?.specs?.display || {}) as Record<string, any>;
+        const legacyShow = disp.show_video_tour !== false;
+        const showVideo = typeof disp.show_video === 'boolean' ? disp.show_video : legacyShow;
+        const showVirtualTour = typeof disp.show_virtual_tour === 'boolean' ? disp.show_virtual_tour : legacyShow;
+        const normalizeLocalDemoUrl = (raw?: string | null) =>
+            raw ? String(raw).replace(/^https?:\/\/(?:127\.0\.0\.1|localhost):\d+(\/demo-media\/)/i, '$1') : '';
+        const studioFeaturedVideo = seoPayload?.featured_video?.content_url ? seoPayload.featured_video : null;
+        const normalizedPropVideo = normalizeLocalDemoUrl(property.videoUrl);
+        const studioLangMatch = Boolean(
+            studioFeaturedVideo &&
+            String(studioFeaturedVideo.language || '').toLowerCase().slice(0, 2) === lang
+        );
+        const propVideoIsStudioMp4 = /\/media\/marketing_studio\/videos\//i.test(normalizedPropVideo);
+        const useStudioVideo = Boolean(
+            studioFeaturedVideo && (studioLangMatch || !normalizedPropVideo || propVideoIsStudioMp4)
+        );
+        const resolvedVideoUrl = useStudioVideo
+            ? (studioFeaturedVideo?.content_url || normalizedPropVideo)
+            : (normalizedPropVideo || studioFeaturedVideo?.content_url || '');
+        const isStudioFeatured = Boolean(
+            studioFeaturedVideo && resolvedVideoUrl === studioFeaturedVideo.content_url
+        );
+        const resolvedVideoPoster = isStudioFeatured && studioFeaturedVideo?.thumbnail_url ? studioFeaturedVideo.thumbnail_url : undefined;
+        const baseTourUrl = normalizeLocalDemoUrl(property.virtualTourUrl);
+        const showMortgage = disp.show_mortgage_calculator !== false && property.status === 'sale';
+        const showRoi = disp.show_roi_calculator !== false && property.status === 'sale';
+        const showProgress = disp.show_construction_progress !== false && property.status === 'sale' && Array.isArray(property.constructionStages) && property.constructionStages.length > 0;
+        const advisor = (property as any)?.advisor;
+        const descriptionNode = (
+            <div>
+                <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider">
+                    {lang === 'en' ? 'Description' : lang === 'fr' ? 'Description' : 'Descripción'}
+                </h2>
+                <div className="text-gray-300 leading-relaxed text-lg">
+                    <ReactMarkdown
+                        components={{
+                            p: ({ node, ...props }) => <p className="mb-4" {...props} />,
+                            h2: ({ node, ...props }) => <h2 className="text-2xl md:text-3xl font-serif font-bold bg-gradient-to-r from-luxury-gold via-yellow-200 to-luxury-gold bg-clip-text text-transparent mt-8 mb-4" {...props} />,
+                            h3: ({ node, ...props }) => <h3 className="text-xl md:text-2xl font-serif font-bold bg-gradient-to-r from-luxury-gold via-yellow-200 to-luxury-gold bg-clip-text text-transparent mt-6 mb-3" {...props} />,
+                            h4: ({ node, ...props }) => <h4 className="text-lg md:text-xl font-serif font-bold bg-gradient-to-r from-luxury-gold via-yellow-200 to-luxury-gold bg-clip-text text-transparent mt-4 mb-2" {...props} />,
+                            strong: ({ node, ...props }) => <strong className="font-bold text-white" {...props} />,
+                            ul: ({ node, ...props }) => <ul className="list-disc pl-6 mb-4 text-gray-300" {...props} />,
+                            li: ({ node, ...props }) => <li className="mb-1" {...props} />,
+                            a: ({ node, ...props }) => <a className="text-luxury-gold underline underline-offset-4 decoration-luxury-gold/80 hover:text-white font-medium transition-all" {...props} />,
+                        }}
+                    >
+                        {property.description[lang as 'en' | 'es' | 'fr'] || property.description['en']}
+                    </ReactMarkdown>
+                </div>
+            </div>
+        );
+        const amenitiesNode = disp.show_amenities !== false ? (
+            <div>
+                <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider">
+                    {lang === 'en' ? 'Amenities' : lang === 'fr' ? 'Commodités' : 'Amenidades'}
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {(property.features[lang as 'en' | 'es' | 'fr'] || []).map((feat, idx) => (
+                        <div key={idx} className="flex items-center gap-3 bg-white/5 p-4 rounded hover:bg-white/10 transition-colors">
+                            <div className="bg-luxury-gold/20 p-2 rounded-full">
+                                <FaCheck aria-hidden="true" className="text-luxury-gold" />
+                            </div>
+                            <span className="text-gray-200">{feat}</span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        ) : null;
+        const faqNode = Array.isArray(seoPayload?.faq_items) && seoPayload.faq_items.length > 0 ? (
+            <section data-property-faq-section="true" className="pt-4">
+                <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider">
+                    {lang === 'en' ? 'Frequently Asked Questions' : lang === 'fr' ? 'Questions Fréquentes' : 'Preguntas Frecuentes'}
+                </h2>
+                <div className="space-y-3">
+                    {seoPayload.faq_items.map((item, idx) => (
+                        <details key={idx} open={idx === 0} className="group rounded-lg border border-white/10 bg-white/5 px-5 py-4 open:border-luxury-gold/40">
+                            <summary className="cursor-pointer list-none flex items-center justify-between gap-4 font-semibold text-white text-base">
+                                <span>{item.q}</span>
+                                <span className="text-luxury-gold text-xl leading-none transition-transform group-open:rotate-45">+</span>
+                            </summary>
+                            <p className="mt-3 text-gray-300 leading-relaxed text-sm md:text-base border-t border-white/10 pt-3">{item.a}</p>
+                        </details>
+                    ))}
+                </div>
+            </section>
+        ) : null;
+
+        return (
+            <main className="min-h-screen bg-primary-black text-white">
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+                />
+                <Navbar dict={dict.nav} lang={lang} />
+                <PropertyTypologyDetailClient
+                    property={property}
+                    typologies={pageTypologies}
+                    lang={lang}
+                    translatedTitle={translatedTitle}
+                    customHeroAlt={customHeroAlt}
+                    sharedGallery={galleryImages}
+                    customGalleryAlts={customGalleryAlts}
+                    dict={dict}
+                    officialWhatsAppHrefBase={officialWa.wa_url}
+                    showVideo={showVideo}
+                    resolvedVideoUrl={resolvedVideoUrl}
+                    resolvedVideoPoster={resolvedVideoPoster}
+                    isStudioFeatured={isStudioFeatured}
+                    videoTitle={studioFeaturedVideo?.title || 'Video Tour'}
+                    showVirtualTour={showVirtualTour}
+                    baseTourUrl={baseTourUrl}
+                    showMortgage={showMortgage}
+                    showRoi={showRoi}
+                    defaultConfotur={disp.show_confotur === false ? false : undefined}
+                    descriptionNode={descriptionNode}
+                    commercialDetailsNode={<PropertyCommercialDetails property={property as any} lang={lang} />}
+                    constructionProgressNode={showProgress && property.constructionStages ? (
+                        <ConstructionProgress lang={lang} stages={property.constructionStages} completionPercent={property.completionPercent || 0} />
+                    ) : null}
+                    amenitiesNode={amenitiesNode}
+                    faqNode={faqNode}
+                    advisorNode={disp.show_advisor === true && advisor ? (
+                        <PropertyAdvisorCard advisor={advisor} lang={lang} propertyTitle={translatedTitle} />
+                    ) : null}
+                    priceDropNode={disp.show_price_drop_alert !== false ? <PriceDropNotify lang={lang} propertyTitle={property.title} /> : null}
+                    shareNode={
+                        <ShareButtons
+                            title={`${lang === 'en' ? 'Check out this property:' : lang === 'fr' ? 'Découvrez cette propriété :' : 'Mira esta propiedad:'} ${translatedTitle}`}
+                            url={`https://www.puntacanainvestmentsrd.com/${lang}/properties/${property.slug}`}
+                            lang={lang}
+                        />
+                    }
+                />
+                <Footer dict={dict} lang={lang} />
+            </main>
+        );
+    }
 
     return (
         <main className="min-h-screen bg-primary-black text-white">

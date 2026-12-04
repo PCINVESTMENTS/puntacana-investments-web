@@ -20,6 +20,8 @@ import ContactForm from "@/components/contact/ContactForm";
 import { getDictionary } from "@/dictionaries/get-dictionary";
 import { fetchLocalSandboxDraftPreview, isLocalSandboxEnabled } from "@/lib/localSandbox";
 import { getRentalPricingSummary } from "@/lib/propertyPricing";
+import { getPropertyTypologies } from "@/lib/propertyTypologies";
+import PropertyTypologyDetailClient from "@/components/property/PropertyTypologyDetailClient";
 import type { Property } from "@/data/properties";
 
 export const dynamic = "force-dynamic";
@@ -107,6 +109,72 @@ export default async function LocalDraftPreviewPage({
     (property.features?.[lang] && property.features[lang].length > 0
       ? property.features[lang]
       : property.features?.es) || [];
+
+  const previewTypologies = getPropertyTypologies(property);
+  if (previewTypologies.length >= 2) {
+    const disp = ((property as any)?.display || (property as any)?.specs?.display || {}) as Record<string, any>;
+    const legacyShow = disp.show_video_tour !== false;
+    const showVideo = typeof disp.show_video === "boolean" ? disp.show_video : legacyShow;
+    const showVirtualTour = typeof disp.show_virtual_tour === "boolean" ? disp.show_virtual_tour : legacyShow;
+    const translatedPreviewTitle =
+      (lang === "en" && (property as any).titleEn) ||
+      (lang === "fr" && (property as any).titleFr) ||
+      property.title;
+    return (
+      <main className="min-h-screen bg-primary-black text-white">
+        <div className="sticky top-0 z-[100] bg-amber-500 text-black px-4 py-2 text-xs text-center font-bold shadow-lg">
+          {bannerText}
+        </div>
+        <Navbar dict={dict.nav} lang={lang} />
+        <PropertyTypologyDetailClient
+          property={property}
+          typologies={previewTypologies}
+          lang={lang}
+          translatedTitle={translatedPreviewTitle}
+          customHeroAlt={translatedPreviewTitle}
+          sharedGallery={galleryImages}
+          dict={dict}
+          officialWhatsAppHrefBase="https://wa.me/18294084322"
+          isPreviewMode={true}
+          showVideo={showVideo}
+          resolvedVideoUrl={property.videoUrl || ""}
+          showVirtualTour={showVirtualTour}
+          baseTourUrl={property.virtualTourUrl || ""}
+          showMortgage={disp.show_mortgage_calculator !== false && property.status === "sale"}
+          showRoi={disp.show_roi_calculator !== false && property.status === "sale"}
+          defaultConfotur={disp.show_confotur === false ? false : undefined}
+          descriptionNode={
+            <div className="prose prose-invert max-w-none">
+              <h2 className="text-2xl font-serif text-luxury-gold mb-4">Descripción</h2>
+              {desc ? <ReactMarkdown>{desc}</ReactMarkdown> : <p className="text-gray-400 italic">Sin descripción todavía.</p>}
+            </div>
+          }
+          commercialDetailsNode={<PropertyCommercialDetails property={property as any} lang={lang} />}
+          amenitiesNode={
+            disp.show_amenities !== false && feats.length > 0 ? (
+              <div>
+                <h2 className="text-2xl font-serif text-luxury-gold mb-4">Características y Amenidades</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {feats.map((feat: string, idx: number) => (
+                    <div key={`${feat}-${idx}`} className="flex items-center gap-3 text-gray-200">
+                      <FaCheck className="text-luxury-gold shrink-0" />
+                      <span>{feat}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null
+          }
+          advisorNode={
+            disp.show_advisor === true && (property as any)?.advisor ? (
+              <PropertyAdvisorCard advisor={(property as any).advisor} lang={lang} propertyTitle={property.title} />
+            ) : null
+          }
+        />
+        <Footer dict={dict} lang={lang} />
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-primary-black text-white">

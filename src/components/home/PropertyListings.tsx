@@ -14,6 +14,12 @@ import PropertyCardCarousel from "@/components/property/PropertyCardCarousel";
 import BrochureVipDownloadButton from "@/components/property/BrochureVipDownloadButton";
 import { getRentalPricingSummary } from "@/lib/propertyPricing";
 import {
+    formatTypologyPrice,
+    getPropertyTypologies,
+    getTypologyLocalizedBadge,
+    getTypologyLocalizedName,
+} from "@/lib/propertyTypologies";
+import {
     computeLocationZoneCounts,
     getDestinationBySlug,
     getGroupedSubzonesForDestination,
@@ -250,6 +256,7 @@ function PropertyListingsContent({
     const [maxPrice, setMaxPrice] = useState(searchParams.get("maxPrice") || initialFilters.maxPrice || "any");
     const [isProject, setIsProject] = useState<string | null>(searchParams.get("project") || null);
     const [favoritesOnly, setFavoritesOnly] = useState(false);
+    const [selectedTypologyBySlug, setSelectedTypologyBySlug] = useState<Record<string, string>>({});
 
     const zoneCounts = useMemo(
         () => (featured ? {} : computeLocationZoneCounts(initialData)),
@@ -300,11 +307,16 @@ function PropertyListingsContent({
                               p.type === selectedType ||
                               (selectedType === "land-beach" && p.type === "land" && isBeachfrontLand(p));
             const matchStatus = selectedStatus === "all" || p.status === selectedStatus;
-            const matchPrice = maxPrice === "any" 
-                ? true 
-                : maxPrice === "999999999" 
-                    ? p.price >= 1000000 || p.price === 0
-                    : p.price > 0 && p.price <= parseInt(maxPrice);
+            const pTypologies = getPropertyTypologies(p);
+            const candidatePrices = [
+                p.price,
+                ...pTypologies.map((t) => t.price),
+            ].filter((n) => Number.isFinite(n) && n > 0);
+            const matchPrice = maxPrice === "any"
+                ? true
+                : maxPrice === "999999999"
+                    ? p.price === 0 || candidatePrices.some((pr) => pr >= 1000000)
+                    : candidatePrices.some((pr) => pr <= parseInt(maxPrice));
 
             // Project logic: preConstruction/preLaunch define a "project"
             const isP = p.preConstruction || p.preLaunch;
@@ -710,16 +722,52 @@ function PropertyListingsContent({
                                 )}
                             </div>
                         ) : (
-                            filteredProperties.map((prop, index) => (
-                                <ScrollReveal key={prop.slug || prop.id} delay={index * 0.1} priority={index < 3}>
-                                    <div className="group bg-dark-gray border border-white/5 hover:border-luxury-gold/50 transition-all duration-500 overflow-hidden relative flex flex-col h-full shadow-xl">
+                            filteredProperties.map((prop, index) => {
+                                const propSlug = typeof prop.slug === 'object' && prop.slug !== null ? (prop.slug as any).current : prop.slug;
+                                const typologies = getPropertyTypologies(prop);
+                                const hasMultiTypology = typologies.length >= 2;
+                                const autoMatchedTypology = hasMultiTypology && maxPrice !== "any"
+                                    ? typologies.find((t) =>
+                                        maxPrice === "999999999"
+                                            ? t.price >= 1000000
+                                            : t.price > 0 && t.price <= parseInt(maxPrice)
+                                    )
+                                    : undefined;
+                                const chosenId = selectedTypologyBySlug[propSlug];
+                                const activeTypology = hasMultiTypology
+                                    ? typologies.find((t) => t.id === chosenId) || autoMatchedTypology || typologies[0]
+                                    : null;
+
+                                const effectivePrice = activeTypology && activeTypology.price > 0 ? activeTypology.price : prop.price;
+                                const effectiveBeds = activeTypology && activeTypology.beds > 0 ? activeTypology.beds : prop.beds;
+                                const effectiveBaths = activeTypology && activeTypology.baths > 0 ? activeTypology.baths : prop.baths;
+                                const effectiveArea = activeTypology && activeTypology.area > 0 ? activeTypology.area : prop.area;
+                                const effectiveLot = activeTypology && (activeTypology.lot_size || 0) > 0 ? activeTypology.lot_size : (prop as any).lotSize;
+                                const baseGallery = prop.gallery && prop.gallery.length > 0
+                                    ? (prop.gallery[0] === prop.image ? prop.gallery : [prop.image, ...prop.gallery])
+                                    : [prop.image];
+                                const effectiveImages = activeTypology
+                                    ? Array.from(new Set([
+                                        ...(activeTypology.image ? [activeTypology.image] : []),
+                                        ...(activeTypology.gallery || []),
+                                        ...baseGallery,
+                                    ].filter(Boolean)))
+                                    : baseGallery;
+                                const detailHref = activeTypology
+                                    ? `/${lang}/properties/${propSlug}?modelo=${encodeURIComponent(activeTypology.id)}`
+                                    : `/${lang}/properties/${propSlug}`;
+
+                                return (
+                                <ScrollReveal key={propSlug || prop.id} delay={index * 0.1} priority={index < 3}>
+                                    <div
+                                        data-property-card={propSlug}
+                                        data-active-typology={activeTypology ? activeTypology.id : undefined}
+                                        className="group bg-dark-gray border border-white/5 hover:border-luxury-gold/50 transition-all duration-500 overflow-hidden relative flex flex-col h-full shadow-xl"
+                                    >
                                         <div className="relative overflow-hidden h-72">
                                             <PropertyCardCarousel
-                                                images={
-                                                    prop.gallery && prop.gallery.length > 0 
-                                                        ? (prop.gallery[0] === prop.image ? prop.gallery : [prop.image, ...prop.gallery]) 
-                                                        : [prop.image]
-                                                }
+                                                key={`${propSlug}-${activeTypology ? activeTypology.id : 'base'}`}
+                                                images={effectiveImages}
                                                 title={getLocalizedTitle(prop, lang)}
                                                 priority={false}
                                             />
@@ -767,96 +815,148 @@ function PropertyListingsContent({
                                             <div className="absolute bottom-0 left-0 w-full bg-gradient-to-t from-black to-transparent h-24 opacity-80 pointer-events-none"></div>
                                         </div>
 
-                                        <Link
-                                            href={`/${lang}/properties/${typeof prop.slug === 'object' && prop.slug !== null ? (prop.slug as any).current : prop.slug}`}
-                                            className="flex-grow flex flex-col"
-                                        >
-                                            <div className="p-8 pb-4 relative flex-grow flex flex-col">
-                                                {/* Commercial Stage / Pre-Construction / En Planos / Pre-Sales / Resale Badge */}
-                                                {(() => {
-                                                    const disp = ((prop as any)?.display || (prop as any)?.specs?.display || {}) as Record<string, any>;
-                                                    if (disp.show_commercial_badge === false) return null;
-                                                    const stage = (prop as any).commercialStage || "";
-                                                    const hasRibbon = Boolean(
-                                                        stage && stage !== "ready"
-                                                        || prop.preLaunch
-                                                        || prop.preConstruction
-                                                        || prop.isResale
-                                                    );
-                                                    if (!hasRibbon) return null;
+                                        <div className="p-8 pb-4 relative flex-grow flex flex-col">
+                                            {/* Commercial Stage / Pre-Construction / En Planos / Pre-Sales / Resale Badge */}
+                                            {(() => {
+                                                const disp = ((prop as any)?.display || (prop as any)?.specs?.display || {}) as Record<string, any>;
+                                                if (disp.show_commercial_badge === false) return null;
+                                                const stage = (prop as any).commercialStage || "";
+                                                const hasRibbon = Boolean(
+                                                    stage && stage !== "ready"
+                                                    || prop.preLaunch
+                                                    || prop.preConstruction
+                                                    || prop.isResale
+                                                );
+                                                if (!hasRibbon) return null;
 
-                                                    let label = "";
-                                                    let bgCls = "bg-emerald-700";
-                                                    if (stage === "off_plan") {
-                                                        label = lang === "en" ? "Off-Plan" : lang === "fr" ? "Sur Plan" : "En Planos";
-                                                        bgCls = "bg-teal-700";
-                                                    } else if (stage === "under_construction") {
-                                                        label = lang === "en" ? "Under Construction" : lang === "fr" ? "En Construction" : "En Construcción";
-                                                        bgCls = "bg-amber-700";
-                                                    } else if (stage === "turnkey") {
-                                                        label = lang === "en" ? "Turnkey" : lang === "fr" ? "Clé en Main" : "Llave en Mano";
-                                                        bgCls = "bg-sky-700";
-                                                    } else if (stage === "resale" || prop.isResale) {
-                                                        label = lang === "en" ? "Resale" : lang === "fr" ? "Revente" : "Reventa";
-                                                        bgCls = "bg-indigo-700";
-                                                    } else if (stage === "pre_construction" || prop.preConstruction) {
-                                                        label = lang === "en" ? "Pre-Construction" : lang === "fr" ? "Pré-Construction" : "Pre-Construcción";
-                                                        bgCls = "bg-emerald-700";
-                                                    } else if (stage === "pre_launch" || prop.preLaunch) {
-                                                        label = lang === "en" ? "Pre-Sales" : lang === "fr" ? "Pré-Ventes" : "Pre-Ventas";
-                                                        bgCls = "bg-emerald-700";
-                                                    }
-                                                    if (!label) return null;
+                                                let label = "";
+                                                let bgCls = "bg-emerald-700";
+                                                if (stage === "off_plan") {
+                                                    label = lang === "en" ? "Off-Plan" : lang === "fr" ? "Sur Plan" : "En Planos";
+                                                    bgCls = "bg-teal-700";
+                                                } else if (stage === "under_construction") {
+                                                    label = lang === "en" ? "Under Construction" : lang === "fr" ? "En Construction" : "En Construcción";
+                                                    bgCls = "bg-amber-700";
+                                                } else if (stage === "turnkey") {
+                                                    label = lang === "en" ? "Turnkey" : lang === "fr" ? "Clé en Main" : "Llave en Mano";
+                                                    bgCls = "bg-sky-700";
+                                                } else if (stage === "resale" || prop.isResale) {
+                                                    label = lang === "en" ? "Resale" : lang === "fr" ? "Revente" : "Reventa";
+                                                    bgCls = "bg-indigo-700";
+                                                } else if (stage === "pre_construction" || prop.preConstruction) {
+                                                    label = lang === "en" ? "Pre-Construction" : lang === "fr" ? "Pré-Construction" : "Pre-Construcción";
+                                                    bgCls = "bg-emerald-700";
+                                                } else if (stage === "pre_launch" || prop.preLaunch) {
+                                                    label = lang === "en" ? "Pre-Sales" : lang === "fr" ? "Pré-Ventes" : "Pre-Ventas";
+                                                    bgCls = "bg-emerald-700";
+                                                }
+                                                if (!label) return null;
 
-                                                    return (
-                                                        <div className={`absolute -top-6 left-2 md:left-4 text-white font-bold px-1.5 md:px-2 py-1.5 md:py-1.5 shadow-lg text-[9px] md:text-[10px] z-30 uppercase tracking-tight md:tracking-normal ${bgCls}`}>
-                                                            {label}
-                                                        </div>
-                                                    );
-                                                })()}
+                                                return (
+                                                    <div className={`absolute -top-6 left-2 md:left-4 text-white font-bold px-1.5 md:px-2 py-1.5 md:py-1.5 shadow-lg text-[9px] md:text-[10px] z-30 uppercase tracking-tight md:tracking-normal ${bgCls}`}>
+                                                        {label}
+                                                    </div>
+                                                );
+                                            })()}
 
-                                                {(() => {
-                                                    const pricing = getRentalPricingSummary(prop as any, lang);
-                                                    const showFrom =
-                                                        !pricing.isRent &&
-                                                        prop.price > 0 &&
-                                                        (prop.hideFromLabel === false ||
-                                                            (prop.hideFromLabel !== true &&
-                                                                (prop.preConstruction ||
-                                                                    prop.preLaunch ||
-                                                                    (prop as any).commercialStage === "off_plan" ||
-                                                                    (prop as any).commercialStage === "under_construction"))) &&
-                                                        prop.type !== "land" &&
-                                                        prop.type !== "commercial";
-                                                    return (
-                                                        <div
-                                                            data-card-price={prop.slug}
-                                                            className="absolute -top-6 right-2 md:right-4 bg-luxury-gold text-black font-bold px-2 md:px-3 py-1.5 shadow-lg text-[9px] md:text-[10px] z-30 text-right leading-tight"
-                                                        >
-                                                            {pricing.isRent ? (
-                                                                <div className="flex flex-col items-end gap-0.5">
-                                                                    <span>{pricing.cardPricePrimary}</span>
-                                                                    {pricing.cardPriceSecondary && (
-                                                                        <span className="text-[8px] md:text-[9px] font-semibold opacity-90 border-t border-black/20 pt-0.5">
-                                                                            {pricing.cardPriceSecondary}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                            ) : prop.price > 0 ? (
-                                                                <>
-                                                                    {showFrom && (lang === "en" ? "From " : lang === "fr" ? "À partir de " : "Desde ")}
-                                                                    {pricing.salePriceLabel}
-                                                                </>
-                                                            ) : (
-                                                                lang === "en" ? "Price on Request" : lang === "fr" ? "Prix sur Demande" : "Precio a Consultar"
-                                                            )}
-                                                        </div>
-                                                    );
-                                                })()}
+                                            {(() => {
+                                                const pricing = getRentalPricingSummary(prop as any, lang);
+                                                const showFrom =
+                                                    !pricing.isRent &&
+                                                    effectivePrice > 0 &&
+                                                    (hasMultiTypology ||
+                                                        prop.hideFromLabel === false ||
+                                                        (prop.hideFromLabel !== true &&
+                                                            (prop.preConstruction ||
+                                                                prop.preLaunch ||
+                                                                (prop as any).commercialStage === "off_plan" ||
+                                                                (prop as any).commercialStage === "under_construction"))) &&
+                                                    prop.type !== "commercial";
+                                                const effectivePriceLabel = activeTypology && activeTypology.price > 0
+                                                    ? formatTypologyPrice(activeTypology.price, (prop as any).currency || "USD", lang)
+                                                    : pricing.salePriceLabel;
+                                                return (
+                                                    <div
+                                                        data-card-price={propSlug}
+                                                        className="absolute -top-6 right-2 md:right-4 bg-luxury-gold text-black font-bold px-2 md:px-3 py-1.5 shadow-lg text-[9px] md:text-[10px] z-30 text-right leading-tight"
+                                                    >
+                                                        {pricing.isRent ? (
+                                                            <div className="flex flex-col items-end gap-0.5">
+                                                                <span>{pricing.cardPricePrimary}</span>
+                                                                {pricing.cardPriceSecondary && (
+                                                                    <span className="text-[8px] md:text-[9px] font-semibold opacity-90 border-t border-black/20 pt-0.5">
+                                                                        {pricing.cardPriceSecondary}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        ) : effectivePrice > 0 ? (
+                                                            <>
+                                                                {showFrom && (lang === "en" ? "From " : lang === "fr" ? "À partir de " : "Desde ")}
+                                                                {effectivePriceLabel}
+                                                            </>
+                                                        ) : (
+                                                            lang === "en" ? "Price on Request" : lang === "fr" ? "Prix sur Demande" : "Precio a Consultar"
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
 
+                                            <Link href={detailHref} className="block">
                                                 <h3 className="text-lg md:text-xl text-white font-serif mb-2 group-hover:text-luxury-gold transition-colors">
                                                     {getLocalizedTitle(prop, lang)}
                                                 </h3>
+                                            </Link>
+
+                                            {/* Interactive Typology / Model Switcher inside Card */}
+                                            {hasMultiTypology && activeTypology && (
+                                                <div
+                                                    data-card-typology-switcher={propSlug}
+                                                    className="mb-3 space-y-1.5"
+                                                >
+                                                    <div className="text-[10px] uppercase tracking-widest text-luxury-gold/90 font-semibold">
+                                                        {lang === "en"
+                                                            ? `Choose model (${typologies.length} options):`
+                                                            : lang === "fr"
+                                                            ? `Choisir un modèle (${typologies.length} options) :`
+                                                            : `Elige tipología (${typologies.length} modelos):`}
+                                                    </div>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {typologies.map((t) => {
+                                                            const isActive = t.id === activeTypology.id;
+                                                            return (
+                                                                <button
+                                                                    key={t.id}
+                                                                    type="button"
+                                                                    data-card-typology-btn={t.id}
+                                                                    aria-pressed={isActive}
+                                                                    onClick={(e) => {
+                                                                        e.preventDefault();
+                                                                        e.stopPropagation();
+                                                                        setSelectedTypologyBySlug((prev) => ({
+                                                                            ...prev,
+                                                                            [propSlug]: t.id,
+                                                                        }));
+                                                                    }}
+                                                                    className={`px-2.5 py-1 rounded text-[11px] font-bold transition-all cursor-pointer border ${
+                                                                        isActive
+                                                                            ? "bg-luxury-gold text-black border-luxury-gold shadow-sm"
+                                                                            : "bg-black/60 text-gray-200 border-white/15 hover:border-luxury-gold/60 hover:text-luxury-gold"
+                                                                    }`}
+                                                                >
+                                                                    {getTypologyLocalizedName(t, lang)}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                    {getTypologyLocalizedBadge(activeTypology, lang) && (
+                                                        <div className="text-[11px] text-gray-300 font-medium">
+                                                            {getTypologyLocalizedBadge(activeTypology, lang)}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+
+                                            <Link href={detailHref} className="flex-grow flex flex-col">
                                                 <p className="text-neutral-gray text-sm mb-6 line-clamp-2">
                                                     {String(prop.description[lang as 'en' | 'es' | 'fr'] || prop.description['en'] || '')
                                                         .replace(/^#{1,6}\s+[^\n]*\n*/gm, '')
@@ -868,34 +968,48 @@ function PropertyListingsContent({
                                                         .trim()}
                                                 </p>
 
-                                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 pt-4 mt-auto text-gray-400 text-xs">
-                                                    {prop.beds > 0 && (
-                                                        <span className="flex items-center gap-1">
-                                                            <FaBed aria-hidden="true" /> {prop.beds}
+                                                <div
+                                                    data-card-stats={propSlug}
+                                                    className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 pt-4 mt-auto text-gray-400 text-xs"
+                                                >
+                                                    {effectiveBeds > 0 && (
+                                                        <span className="flex items-center gap-1 text-white/90 font-medium">
+                                                            <FaBed aria-hidden="true" className="text-luxury-gold/80" /> {effectiveBeds}
                                                         </span>
                                                     )}
-                                                    {prop.baths > 0 && (
-                                                        <span className="flex items-center gap-1">
-                                                            <FaBath aria-hidden="true" /> {prop.baths}
+                                                    {effectiveBaths > 0 && (
+                                                        <span className="flex items-center gap-1 text-white/90 font-medium">
+                                                            <FaBath aria-hidden="true" className="text-luxury-gold/80" /> {effectiveBaths}
                                                         </span>
                                                     )}
-                                                    <span className="flex items-center gap-1">
-                                                        <FaRulerCombined aria-hidden="true" /> {prop.area} m² <span className="text-gray-500">/</span> {Math.round(prop.area * 10.764)} ft²
-                                                    </span>
+                                                    {effectiveArea > 0 && (
+                                                        <span className="flex items-center gap-1">
+                                                            <FaRulerCombined aria-hidden="true" className="text-luxury-gold/80" /> {Math.round(effectiveArea)} m² <span className="text-gray-500">/</span> {Math.round(effectiveArea * 10.764)} ft²
+                                                        </span>
+                                                    )}
+                                                    {hasMultiTypology && effectiveLot > 0 && prop.type !== "land" && (
+                                                        <span className="text-[11px] text-luxury-gold/90">
+                                                            {lang === "en" ? `Lot ${Math.round(effectiveLot)} m²` : lang === "fr" ? `Terrain ${Math.round(effectiveLot)} m²` : `Solar ${Math.round(effectiveLot)} m²`}
+                                                        </span>
+                                                    )}
                                                 </div>
-                                            </div>
-                                        </Link>
+                                            </Link>
+                                        </div>
 
                                         <div className="px-8 pb-6 pt-3 border-t border-white/5 flex items-center justify-between gap-3">
                                             <BrochureVipDownloadButton
-                                                propertySlug={typeof prop.slug === 'object' && prop.slug !== null ? (prop.slug as any).current : prop.slug}
-                                                propertyTitle={getLocalizedTitle(prop, lang)}
+                                                propertySlug={propSlug}
+                                                propertyTitle={
+                                                    activeTypology
+                                                        ? `${getLocalizedTitle(prop, lang)} · ${getTypologyLocalizedName(activeTypology, lang)}`
+                                                        : getLocalizedTitle(prop, lang)
+                                                }
                                                 propertyCode={(prop as any).internal_code || undefined}
                                                 lang={lang}
                                                 variant="card"
                                             />
                                             <Link
-                                                href={`/${lang}/properties/${typeof prop.slug === 'object' && prop.slug !== null ? (prop.slug as any).current : prop.slug}`}
+                                                href={detailHref}
                                                 className="text-luxury-gold uppercase text-xs font-bold tracking-widest hover:text-white transition-colors flex items-center py-1.5 shrink-0"
                                             >
                                                 {dict.viewDetails} <FaArrowRight aria-hidden="true" className="ml-2 text-[10px]" />
@@ -903,7 +1017,8 @@ function PropertyListingsContent({
                                         </div>
                                     </div>
                                 </ScrollReveal>
-                            ))
+                                );
+                            })
                         )}
                     </div>
 
