@@ -156,6 +156,13 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
     }
   };
 
+  const isCommercial = property.type === "commercial";
+  const isVillaOrLand = property.type === "villa" || property.type === "land";
+  const hasAnyLot = typologies.some((t) => (t.lot_size || 0) > 0);
+  const hasAnyBeds = !isCommercial && typologies.some((t) => t.beds > 0);
+  const hasAnyBaths = !isCommercial && typologies.some((t) => t.baths > 0);
+  const hasAnyDelivery = typologies.some((t) => Boolean(t.delivery_date));
+
   const fullTitleWithModel = `${translatedTitle} — ${activeName} (${
     lang === "en" ? "From" : lang === "fr" ? "À partir de" : "Desde"
   } ${activePriceLabel})`;
@@ -181,19 +188,19 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
   const trustPoints =
     lang === "en"
       ? [
-          `Updated lots & availability for ${activeName} (${activePriceLabel})`,
+          `Updated ${isVillaOrLand ? "lots &" : "units &"} availability for ${activeName} (${activePriceLabel})`,
           "Direct financing & flexible payment plan breakdown",
           "Private visit, floor plans & legal guidance included",
         ]
       : lang === "fr"
       ? [
-          `Terrains et disponibilités à jour pour ${activeName} (${activePriceLabel})`,
+          `${isVillaOrLand ? "Terrains" : "Unités"} et disponibilités à jour pour ${activeName} (${activePriceLabel})`,
           "Plan de paiement flexible et projection ROI détaillée",
           "Visite privée, plans et conseil juridique offerts",
         ]
       : [
-          `Solares disponibles y precios actualizados para ${activeName} (${activePriceLabel})`,
-          "Plan de pago flexible y opción de financiamiento directo",
+          `${isVillaOrLand ? "Solares" : "Unidades"} disponibles y precios actualizados para ${activeName} (${activePriceLabel})`,
+          "Plan de pago flexible y proyección real de retorno (ROI)",
           "Planos detallados, visita privada y asesoría legal sin costo",
         ];
   const intentChips =
@@ -201,11 +208,11 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
       ? [
           {
             label: `Price list (${activeName})`,
-            message: `Hello, I am interested in "${fullTitleWithModel}". Please send me the updated availability, lot options, and floor plans.`,
+            message: `Hello, I am interested in "${fullTitleWithModel}". Please send me the updated availability and floor plans.`,
           },
           {
             label: "Compare models",
-            message: `Hello, I would like to compare the available villa models at "${translatedTitle}" and see which fits my budget best.`,
+            message: `Hello, I would like to compare the available ${isCommercial ? "commercial spaces" : isVillaOrLand ? "villa models" : "apartment typologies"} at "${translatedTitle}" and see which fits my goals best.`,
           },
           {
             label: "Payment plan & reservation",
@@ -216,11 +223,11 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
       ? [
           {
             label: `Tarifs (${activeName})`,
-            message: `Bonjour, je suis intéressé(e) par « ${fullTitleWithModel} ». Merci de m'envoyer les disponibilités, terrains et plans.`,
+            message: `Bonjour, je suis intéressé(e) par « ${fullTitleWithModel} ». Merci de m'envoyer les disponibilités et plans.`,
           },
           {
             label: "Comparer les modèles",
-            message: `Bonjour, je souhaite comparer les modèles de villas disponibles à « ${translatedTitle} ».`,
+            message: `Bonjour, je souhaite comparer les ${isCommercial ? "locaux commerciaux" : isVillaOrLand ? "modèles de villas" : "typologies d'appartements"} disponibles à « ${translatedTitle} ».`,
           },
           {
             label: "Plan de paiement & réservation",
@@ -230,11 +237,11 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
       : [
           {
             label: `Precios y planos (${activeName})`,
-            message: `Hola, me interesa "${fullTitleWithModel}". Por favor envíenme solares disponibles, precios actualizados y planos.`,
+            message: `Hola, me interesa "${fullTitleWithModel}". Por favor envíenme unidades disponibles, precios actualizados y planos.`,
           },
           {
-            label: "Comparar modelos",
-            message: `Hola, quisiera comparar las tipologías de villas disponibles en "${translatedTitle}" para elegir la mejor opción.`,
+            label: "Comparar tipologías",
+            message: `Hola, quisiera comparar las tipologías disponibles en "${translatedTitle}" para elegir la mejor opción.`,
           },
           {
             label: "Plan de pago y reserva",
@@ -348,11 +355,17 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                   </p>
                   {activeMaxPriceLabel && (
                     <p className="text-xs sm:text-sm text-gray-300 mt-1">
-                      {lang === "en"
-                        ? `Up to ${activeMaxPriceLabel} depending on lot size`
+                      {isVillaOrLand
+                        ? lang === "en"
+                          ? `Up to ${activeMaxPriceLabel} depending on lot size`
+                          : lang === "fr"
+                          ? `Jusqu'à ${activeMaxPriceLabel} selon le terrain`
+                          : `Hasta ${activeMaxPriceLabel} según tamaño del solar`
+                        : lang === "en"
+                        ? `Up to ${activeMaxPriceLabel} depending on unit / floor`
                         : lang === "fr"
-                        ? `Jusqu'à ${activeMaxPriceLabel} selon le terrain`
-                        : `Hasta ${activeMaxPriceLabel} según tamaño del solar`}
+                        ? `Jusqu'à ${activeMaxPriceLabel} selon l'unité / étage`
+                        : `Hasta ${activeMaxPriceLabel} según unidad / nivel`}
                     </p>
                   )}
                 </div>
@@ -391,11 +404,23 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                       : `TIPOLOGÍAS DISPONIBLES (${typologies.length} MODELOS)`}
                   </span>
                   <h2 className="text-xl md:text-2xl font-serif font-bold text-white mt-0.5">
-                    {lang === "en"
-                      ? "Select Your Villa Model to Explore Specs, Photos & Financing"
+                    {isCommercial
+                      ? lang === "en"
+                        ? "Select Commercial Unit to Explore Area, Price & Terms"
+                        : lang === "fr"
+                        ? "Sélectionnez le Local Commercial"
+                        : "Elige el Local Comercial para Ver Espacio, Precio y Condiciones"
+                      : isVillaOrLand
+                      ? lang === "en"
+                        ? "Select Your Villa Model to Explore Specs, Photos & Financing"
+                        : lang === "fr"
+                        ? "Sélectionnez Votre Modèle de Villa"
+                        : "Elige tu Modelo de Villa para Ver Fotos, Planos y Financiamiento"
+                      : lang === "en"
+                      ? "Select Your Typology to Explore Photos, 360° Tour & Financing"
                       : lang === "fr"
-                      ? "Sélectionnez Votre Modèle de Villa"
-                      : "Elige tu Modelo de Villa para Ver Fotos, Planos y Financiamiento"}
+                      ? "Sélectionnez Votre Typologie d'Appartement"
+                      : "Elige tu Tipología para Ver Fotos, Tour 360° y Financiamiento"}
                   </h2>
                 </div>
               </div>
@@ -474,42 +499,64 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
             {/* Dynamic Key Stats Bar */}
             <div
               data-detail-active-stats="true"
-              className="bg-dark-gray p-8 border border-white/5 grid grid-cols-2 md:grid-cols-4 gap-6 text-center rounded-lg"
+              className={`bg-dark-gray p-8 border border-white/5 grid gap-6 text-center rounded-lg ${
+                isCommercial
+                  ? "grid-cols-1 sm:grid-cols-2"
+                  : hasAnyLot || hasAnyDelivery
+                  ? "grid-cols-2 md:grid-cols-4"
+                  : "grid-cols-2 md:grid-cols-3"
+              }`}
             >
-              <div className="flex flex-col items-center">
-                <FaBed aria-hidden="true" className="text-3xl text-luxury-gold mb-2.5" />
-                <span className="text-2xl font-bold">{activeBeds}</span>
-                <span className="text-gray-400 text-xs uppercase tracking-wider">{dict.properties.beds || "Habitaciones"}</span>
-              </div>
-              <div className="flex flex-col items-center">
-                <FaBath aria-hidden="true" className="text-3xl text-luxury-gold mb-2.5" />
-                <span className="text-2xl font-bold">{activeBaths}</span>
-                <span className="text-gray-400 text-xs uppercase tracking-wider">{dict.properties.baths || "Baños"}</span>
-              </div>
+              {hasAnyBeds && (
+                <div className="flex flex-col items-center">
+                  <FaBed aria-hidden="true" className="text-3xl text-luxury-gold mb-2.5" />
+                  <span className="text-2xl font-bold">{activeBeds}</span>
+                  <span className="text-gray-400 text-xs uppercase tracking-wider">{dict.properties.beds || "Habitaciones"}</span>
+                </div>
+              )}
+              {hasAnyBaths && (
+                <div className="flex flex-col items-center">
+                  <FaBath aria-hidden="true" className="text-3xl text-luxury-gold mb-2.5" />
+                  <span className="text-2xl font-bold">{activeBaths}</span>
+                  <span className="text-gray-400 text-xs uppercase tracking-wider">{dict.properties.baths || "Baños"}</span>
+                </div>
+              )}
               <div className="flex flex-col items-center">
                 <FaRulerCombined className="text-3xl text-luxury-gold mb-2.5" />
                 <span className="text-xl font-bold">
                   {Math.round(activeArea)} m²
                 </span>
                 <span className="text-gray-400 text-xs uppercase tracking-wider">
-                  {Math.round(activeArea * 10.764).toLocaleString()} ft² · {lang === "en" ? "Built" : lang === "fr" ? "Const." : "Construcción"}
+                  {Math.round(activeArea * 10.764).toLocaleString()} ft² · {lang === "en" ? "Area" : lang === "fr" ? "Surface" : "Área"}
                 </span>
               </div>
-              <div className="flex flex-col items-center">
-                <FaLayerGroup className="text-3xl text-luxury-gold mb-2.5" />
-                <span className="text-xl font-bold">
-                  {activeLot > 0 ? `${Math.round(activeLot)} m²` : "—"}
-                </span>
-                <span className="text-gray-400 text-xs uppercase tracking-wider">
-                  {active.lot_size_max && active.lot_size_max > activeLot
-                    ? `${lang === "en" ? "Up to" : lang === "fr" ? "Jusqu'à" : "Hasta"} ${Math.round(active.lot_size_max)} m²`
-                    : lang === "en"
-                    ? "Lot Size"
-                    : lang === "fr"
-                    ? "Terrain"
-                    : "Solar desde"}
-                </span>
-              </div>
+              {hasAnyLot ? (
+                <div className="flex flex-col items-center">
+                  <FaLayerGroup className="text-3xl text-luxury-gold mb-2.5" />
+                  <span className="text-xl font-bold">
+                    {activeLot > 0 ? `${Math.round(activeLot)} m²` : "—"}
+                  </span>
+                  <span className="text-gray-400 text-xs uppercase tracking-wider">
+                    {active.lot_size_max && active.lot_size_max > activeLot
+                      ? `${lang === "en" ? "Up to" : lang === "fr" ? "Jusqu'à" : "Hasta"} ${Math.round(active.lot_size_max)} m²`
+                      : lang === "en"
+                      ? "Lot Size"
+                      : lang === "fr"
+                      ? "Terrain"
+                      : "Solar desde"}
+                  </span>
+                </div>
+              ) : hasAnyDelivery ? (
+                <div className="flex flex-col items-center">
+                  <FaLayerGroup className="text-3xl text-luxury-gold mb-2.5" />
+                  <span className="text-lg font-bold leading-snug">
+                    {active.delivery_date || "—"}
+                  </span>
+                  <span className="text-gray-400 text-xs uppercase tracking-wider">
+                    {lang === "en" ? "Delivery" : lang === "fr" ? "Livraison" : "Entrega"}
+                  </span>
+                </div>
+              ) : null}
             </div>
 
             {/* Quick Model Comparison Table */}
@@ -519,17 +566,21 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                   ? "Quick Model Comparison"
                   : lang === "fr"
                   ? "Comparatif Rapide des Modèles"
-                  : "Comparativa Rápida de Modelos"}
+                  : "Comparativa Rápida de Tipologías"}
               </h2>
               <div className="overflow-x-auto rounded-lg border border-white/10 bg-dark-gray">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-white/10 bg-black/50 text-[11px] uppercase tracking-wider text-luxury-gold">
-                      <th className="py-3.5 px-4">{lang === "en" ? "Model" : lang === "fr" ? "Modèle" : "Modelo"}</th>
-                      <th className="py-3.5 px-3 text-center">{lang === "en" ? "Beds" : lang === "fr" ? "Ch." : "Hab."}</th>
-                      <th className="py-3.5 px-3 text-center">{lang === "en" ? "Baths" : lang === "fr" ? "Sdb." : "Baños"}</th>
-                      <th className="py-3.5 px-3 text-right">{lang === "en" ? "Built" : lang === "fr" ? "Surface" : "Construcción"}</th>
-                      <th className="py-3.5 px-3 text-right">{lang === "en" ? "Lot" : lang === "fr" ? "Terrain" : "Solar"}</th>
+                      <th className="py-3.5 px-4">{lang === "en" ? "Model" : lang === "fr" ? "Modèle" : "Tipología"}</th>
+                      {hasAnyBeds && <th className="py-3.5 px-3 text-center">{lang === "en" ? "Beds" : lang === "fr" ? "Ch." : "Hab."}</th>}
+                      {hasAnyBaths && <th className="py-3.5 px-3 text-center">{lang === "en" ? "Baths" : lang === "fr" ? "Sdb." : "Baños"}</th>}
+                      <th className="py-3.5 px-3 text-right">{lang === "en" ? "Area" : lang === "fr" ? "Surface" : "Área"}</th>
+                      {hasAnyLot ? (
+                        <th className="py-3.5 px-3 text-right">{lang === "en" ? "Lot" : lang === "fr" ? "Terrain" : "Solar"}</th>
+                      ) : hasAnyDelivery ? (
+                        <th className="py-3.5 px-3 text-right">{lang === "en" ? "Delivery" : lang === "fr" ? "Livraison" : "Entrega"}</th>
+                      ) : null}
                       <th className="py-3.5 px-4 text-right">{lang === "en" ? "From Price" : lang === "fr" ? "À partir de" : "Precio Desde"}</th>
                       <th className="py-3.5 px-4 text-right"></th>
                     </tr>
@@ -552,18 +603,24 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-3 text-center text-gray-200">{t.beds || "—"}</td>
-                          <td className="py-3.5 px-3 text-center text-gray-200">{t.baths || "—"}</td>
+                          {hasAnyBeds && <td className="py-3.5 px-3 text-center text-gray-200">{t.beds || "—"}</td>}
+                          {hasAnyBaths && <td className="py-3.5 px-3 text-center text-gray-200">{t.baths || "—"}</td>}
                           <td className="py-3.5 px-3 text-right text-gray-200 whitespace-nowrap">
                             {t.area > 0 ? `${Math.round(t.area)} m²` : "—"}
                           </td>
-                          <td className="py-3.5 px-3 text-right text-gray-300 whitespace-nowrap">
-                            {t.lot_size && t.lot_size > 0
-                              ? t.lot_size_max && t.lot_size_max > t.lot_size
-                                ? `${Math.round(t.lot_size)}–${Math.round(t.lot_size_max)} m²`
-                                : `${Math.round(t.lot_size)} m²`
-                              : "—"}
-                          </td>
+                          {hasAnyLot ? (
+                            <td className="py-3.5 px-3 text-right text-gray-300 whitespace-nowrap">
+                              {t.lot_size && t.lot_size > 0
+                                ? t.lot_size_max && t.lot_size_max > t.lot_size
+                                  ? `${Math.round(t.lot_size)}–${Math.round(t.lot_size_max)} m²`
+                                  : `${Math.round(t.lot_size)} m²`
+                                : "—"}
+                            </td>
+                          ) : hasAnyDelivery ? (
+                            <td className="py-3.5 px-3 text-right text-gray-300 whitespace-nowrap">
+                              {t.delivery_date || "—"}
+                            </td>
+                          ) : null}
                           <td className="py-3.5 px-4 text-right font-bold text-luxury-gold whitespace-nowrap">
                             {formatTypologyPrice(t.price, currency, lang)}
                           </td>

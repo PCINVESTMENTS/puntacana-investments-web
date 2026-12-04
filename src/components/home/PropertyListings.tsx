@@ -962,6 +962,7 @@ function PropertyListingsContent({
                                                         .replace(/^#{1,6}\s+[^\n]*\n*/gm, '')
                                                         .replace(/#{1,6}\s*/g, '')
                                                         .replace(/\*\*(.*?)\*\*/g, '$1')
+                                                        .replace(/\*(.*?)\*/g, '$1')
                                                         .replace(/__(.*?)__/g, '$1')
                                                         .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
                                                         .replace(/\s+/g, ' ')
