@@ -25,7 +25,11 @@ export default function FutureProjectsSection({
             ? "Positionnez-vous avant le marché. Rejoignez notre liste exclusive de fondateurs et obtenez des prix de lancement dans la destination de luxe et de durabilité la plus prometteuse des Caraïbes."
             : "Posiciónese antes que el mercado. Únase a nuestra selecta lista de fundadores y asegure precios de entrada en el destino de lujo y sostenibilidad con mayor proyección del Caribe.");
     const cardTitle = featuredOverride?.card_title || "Miches Eco-Resort";
-    const cardBadge = featuredOverride?.card_badge || (lang === 'en' ? "2027 PRE-LAUNCH · VIP WAITLIST" : lang === 'fr' ? "PRÉ-LANCEMENT 2027 · LISTE VIP" : "PRE-LANZAMIENTO 2027 · LISTA VIP");
+    const rawCardBadge = String(featuredOverride?.card_badge || "").trim();
+    const isGenericComingSoon = !rawCardBadge || /^coming\s+soon$/i.test(rawCardBadge);
+    const cardBadge = isGenericComingSoon
+        ? (lang === 'en' ? "COMING SOON · 2027" : lang === 'fr' ? "BIENTÔT · 2027" : "PRÓXIMAMENTE · 2027")
+        : rawCardBadge;
     const cardDesc =
         featuredOverride?.card_desc?.[l] ||
         (lang === 'en'

@@ -412,6 +412,16 @@ export default function AIAssistant({ lang }: { lang: string }) {
     voiceMutedRef.current = voiceMuted;
   }, [voiceMuted]);
 
+  // Keep Alejandro's greeting & UI synced with the site URL language (/es, /en, /fr)
+  // whenever the user switches pages before actively conversing in a chosen language.
+  useEffect(() => {
+    const hasUserTurns = messagesRef.current.some((m) => m.role === "user");
+    if (!hasUserTurns && !languageConfirmedRef.current && activeLangRef.current !== pageLang) {
+      setActiveLang(pageLang);
+      activeLangRef.current = pageLang;
+    }
+  }, [pageLang]);
+
   // Hydrate persistent 24h conversation memory from localStorage (survives close/reopen, page navigation, pauses & voice/text switches!)
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -442,10 +452,13 @@ export default function AIAssistant({ lang }: { lang: string }) {
             setProfile(p);
             profileRef.current = p;
           }
-          if (saved.activeLang) {
+          if (saved.activeLang && hasUserTurns) {
             const rl = normLang(saved.activeLang);
             setActiveLang(rl);
             activeLangRef.current = rl;
+          } else {
+            setActiveLang(pageLang);
+            activeLangRef.current = pageLang;
           }
           if (typeof saved.languageConfirmed === "boolean") {
             setLanguageConfirmed(saved.languageConfirmed);

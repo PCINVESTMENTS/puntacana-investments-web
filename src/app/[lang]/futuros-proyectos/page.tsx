@@ -24,7 +24,7 @@ import { fetchLocalSandboxPhase7, getCleanPreviewFlags, resolvePhase7MediaUrl } 
 import type { Metadata } from "next";
 import {
   buildInternationalHreflang,
-  deduplicateKeywords,
+  buildMichesEcoResortKeywords,
   getOpenGraphLocales,
   INTERNATIONAL_AREA_SERVED,
   OFFICIAL_SOCIAL_SAME_AS,
@@ -43,50 +43,25 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: 'es
   const ogImageUrl = `${baseUrl}${PORTADA_OG_JPG}`;
 
   const title = lang === 'en'
-    ? "Miches Eco-Resort 2027 | Wellness Condo-Hotel & Eco-Villas from US$150K"
+    ? "Miches Eco-Resort 2027 | Eco-Tourism & Wellness Investment from US$150K"
     : lang === 'fr'
-    ? "Miches Eco-Resort 2027 | Éco-Villas & Condo-Hôtel Wellness dès 150 000 $US"
-    : "Miches Eco-Resort 2027 | Eco-Villas y Pool Condo-Hotel desde US$150,000";
+    ? "Miches Eco-Resort 2027 | Tourisme Écologique & Investissement dès 150k $US"
+    : "Miches Eco-Resort 2027 | Turismo Ecológico e Inversión desde US$150,000";
 
   const description = lang === 'en'
-    ? "2027 Pre-Launch in Miches, Dominican Republic: 1–3 bedroom eco-villas & boutique hotel suites operated by a luxury hotel brand under a Wellness & Eco-Resort concept (est. US$150k–$300k), 6%–12% est. annual return, 1 month/year stay & 10/40/50 plan."
+    ? "Sustainable eco-tourism & luxury wellness condo-hotel investment in Miches, Dominican Republic (2027): 1–3 bed eco-villas & hotel suites (est. US$150k–$300k), 6%–12% est. annual ROI, 1 mo/yr stay & 10/40/50 plan."
     : lang === 'fr'
-    ? "Pré-lancement 2027 à Miches, République dominicaine : éco-villas 1 à 3 chambres et suites opérées par une chaîne hôtelière de luxe selon le concept Wellness & Éco-Resort (150k–300k $US), rendement 6%–12%/an, 1 mois/an et plan 10/40/50."
-    : "Lanzamiento 2027 en Miches, República Dominicana: eco-villas (1 a 3 hab.) y suites operadas por una cadena hotelera de lujo bajo el concepto Wellness & Eco-Resort (US$150,000–US$300,000 previstos), 6%–12% anual, 1 mes de uso al año y plan 10/40/50.";
+    ? "Investissement tourisme écologique et condo-hôtel wellness de luxe à Miches, République dominicaine (2027) : éco-villas 1–3 ch. et suites (150k–300k $US), 6%–12%/an estimé, 1 mois/an et plan 10/40/50."
+    : "Inversión en turismo ecológico y pool condo-hotel wellness en Miches, República Dominicana (2027): eco-villas (1–3 hab.) y suites operadas por cadena hotelera de lujo (US$150K–$300K), 6%–12% anual y plan 10/40/50.";
 
-  const keywords = lang === 'en'
-    ? [
-        "Miches Eco-Resort 2027", "Miches real estate investment", "Wellness eco-resort Dominican Republic",
-        "Condo hotel pool system Miches", "Eco-villas for sale Miches Dominican Republic", "A-Frame luxury villas Caribbean",
-        "Pre-launch real estate Miches 2027", "High ROI wellness hotel investment Caribbean", "6% to 12% ROI condo hotel DR",
-        "10 40 50 payment plan real estate Dominican Republic", "Boutique eco hotel suites Miches", "Luxury real estate Punta Cana Miches",
-        "Buy eco villa Dominican Republic from USA and Canada", "Sustainable tourism investment Caribbean", "Punta Cana Investments",
-        "PCI Construction Group", "VIP waitlist pre-construction Miches", "Ecological villas 1 2 3 bedrooms Dominican Republic",
-      ]
-    : lang === 'fr'
-    ? [
-        "Miches Eco-Resort 2027", "Investir à Miches République dominicaine", "Éco-villas à vendre Miches",
-        "Condo-hôtel pool hôtelier Miches", "Investissement tourisme écologique et wellness Caraïbes", "Villas A-Frame luxe République dominicaine",
-        "Pré-lancement immobilier Miches 2027", "Rendement 6% à 12% condo-hôtel République dominicaine", "Plan de paiement 10 40 50 immobilier Caraïbes",
-        "Suites boutique-hôtel wellness Miches", "Investir à Miches depuis le Québec Canada", "Immobilier Miches investisseurs France Martinique Guadeloupe",
-        "Éco-luxe Caraïbes Saint-Barthélemy Saint-Martin Suisse Belgique Monaco", "Punta Cana Investments", "PCI Construction Group",
-        "Liste d'attente VIP prévente Miches", "Villas écologiques 1 2 3 chambres République dominicaine",
-      ]
-    : [
-        "Miches Eco-Resort 2027", "Invertir en Miches República Dominicana", "Eco-villas en venta Miches",
-        "Pool condo-hotel y resort residencial Miches", "Turismo ecológico y wellness de lujo Caribe", "Villas A-Frame con piscina privada Miches",
-        "Lanzamiento inmobiliario Miches 2027", "Rentabilidad 6% a 12% anual pool hotelero RD", "Plan de pagos 10 40 50 bienes raíces Punta Cana Miches",
-        "Suites hoteleras tipo apartamento Miches", "Inversión inmobiliaria desde US$150,000 República Dominicana", "Lista de espera VIP preventa Miches",
-        "Proyectos ecológicos de lujo en Miches", "Punta Cana Investments", "PCI Construction Group",
-        "Villas de 1 2 y 3 habitaciones en Miches", "Resort boutique wellness Río Mójica Miches",
-      ];
+  const keywords = buildMichesEcoResortKeywords(lang);
 
   const ogLocales = getOpenGraphLocales(lang);
 
   return {
     title,
     description,
-    keywords: deduplicateKeywords(keywords, 36),
+    keywords,
     robots: {
       index: true,
       follow: true,
@@ -170,6 +145,9 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
 
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.puntacanainvestmentsrd.com';
   const pageUrl = `${baseUrl}/${lang}/futuros-proyectos`;
+  const readMoreLabel = lang === 'en' ? 'Read More' : lang === 'fr' ? 'Lire la Suite' : 'Leer Más';
+  const readLessLabel = lang === 'en' ? 'Read Less' : lang === 'fr' ? 'Réduire' : 'Leer Menos';
+  const seoKeywords = buildMichesEcoResortKeywords(lang);
 
   const faqItems = lang === 'en'
     ? [
@@ -188,6 +166,14 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
         {
           q: "What is the planned payment structure?",
           a: "Projected investor-friendly payment terms feature 10% down payment upon reservation, 40% structured during construction, and 50% upon delivery.",
+        },
+        {
+          q: "Why invest in eco-tourism and luxury wellness real estate in Miches, Dominican Republic?",
+          a: "Miches is the fastest-rising sustainable luxury destination in the Caribbean, surrounded by virgin beaches like Playa Esmeralda, tropical mountains, and crystal-clear rivers just north of Punta Cana. Global demand for authentic ecotourism and wellness travel delivers premium nightly rates, longer stays, and strong early-stage capital appreciation.",
+        },
+        {
+          q: "What makes a biophilic eco-resort investment outperform traditional real estate developments?",
+          a: "Low-density biophilic architecture using certified tropical woods, natural stone, private pools, forest wellness spas, and farm-to-table organic orchards creates a scarce, high-value hospitality product insulated from mass-market oversupply — driving resilient year-round occupancy and sustainable USD returns.",
         },
         {
           q: "Can international buyers from the USA, Canada, Europe, or the Caribbean join the waitlist?",
@@ -213,6 +199,14 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
           a: "Le plan de paiement prévu offre une grande souplesse : 10 % d'acompte initial, 40 % échelonnés pendant la construction et 50 % à la livraison.",
         },
         {
+          q: "Pourquoi investir dans le tourisme écologique et l'éco-luxe wellness à Miches, République dominicaine ?",
+          a: "Miches est la nouvelle destination phare de l'écotourisme de luxe aux Caraïbes, entre plages vierges comme Playa Esmeralda, montagnes tropicales et rivières cristallines au nord de Punta Cana. L'essor mondial du tourisme durable et du bien-être soutient des tarifs nocturnes élevés et une forte plus-value patrimoniale.",
+        },
+        {
+          q: "Qu'est-ce qui distingue un investissement en éco-resort biophilique d'un projet immobilier classique ?",
+          a: "Une architecture biophilique basse densité (bois tropicaux certifiés, pierre naturelle, piscines privées, spa en forêt et vergers farm-to-table) crée un actif rare à forte désirabilité internationale, protégé de la concurrence de masse et générateur de rendements durables en USD.",
+        },
+        {
           q: "Les investisseurs du Québec (Canada), de France, de Martinique, de Guadeloupe, de Saint-Barthélemy, de Suisse ou de Belgique peuvent-ils s'inscrire ?",
           a: "Oui. Les acheteurs francophones internationaux bénéficient exactement des mêmes droits de pleine propriété que les citoyens dominicains, avec un accompagnement complet en français par Punta Cana Investments.",
         },
@@ -235,6 +229,14 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
           a: "Se contempla un esquema cómodo y accesible: 10% de inicial para separar, 40% fraccionado durante la construcción y 50% contra entrega.",
         },
         {
+          q: "¿Por qué invertir en turismo ecológico y bienes raíces wellness en Miches, República Dominicana?",
+          a: "Miches es el destino emergente de ecoturismo de lujo con mayor proyección del Caribe, rodeado de playas vírgenes como Playa Esmeralda, montañas tropicales y el cristalino Río Mójica al norte de Punta Cana. El auge internacional del turismo sostenible y de bienestar impulsa tarifas premium, estancias más largas y alta plusvalía temprana.",
+        },
+        {
+          q: "¿Qué ventaja ofrece invertir en un eco-resort de arquitectura biofílica frente a proyectos tradicionales?",
+          a: "El diseño biofílico de baja densidad —integrando maderas tropicales certificadas, piedra natural, piscinas privadas, spa holístico en el bosque y huertos orgánicos farm-to-table— crea un producto escaso y diferenciado frente al turismo masivo, logrando mayor valorización y ocupación estable en dólares durante todo el año.",
+        },
+        {
           q: "¿Pueden registrarse inversionistas extranjeros desde EE. UU., Canadá, Europa o Latinoamérica?",
           a: "Sí. Los compradores internacionales disfrutan de los mismos derechos de propiedad plena que los ciudadanos dominicanos, con asesoría patrimonial en español, inglés y francés por Punta Cana Investments.",
         },
@@ -244,25 +246,61 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
     '@context': 'https://schema.org',
     '@graph': [
       {
+        '@type': 'BreadcrumbList',
+        '@id': `${pageUrl}#breadcrumb`,
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: lang === 'en' ? 'Home' : lang === 'fr' ? 'Accueil' : 'Inicio',
+            item: `${baseUrl}/${lang}`,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: lang === 'en' ? 'Miches Eco-Resort 2027' : lang === 'fr' ? 'Miches Eco-Resort 2027' : 'Miches Eco-Resort 2027',
+            item: pageUrl,
+          },
+        ],
+      },
+      {
         '@type': 'RealEstateListing',
         '@id': `${pageUrl}#listing`,
         name: lang === 'en'
-          ? "Miches Eco-Resort 2027 — Wellness Condo-Hotel & Eco-Villas"
+          ? "Miches Eco-Resort 2027 — Eco-Tourism, Wellness Condo-Hotel & Eco-Villas"
           : lang === 'fr'
-          ? "Miches Eco-Resort 2027 — Éco-Villas & Condo-Hôtel Wellness"
-          : "Miches Eco-Resort 2027 — Eco-Villas y Pool Condo-Hotel Wellness",
+          ? "Miches Eco-Resort 2027 — Tourisme Écologique, Éco-Villas & Condo-Hôtel Wellness"
+          : "Miches Eco-Resort 2027 — Turismo Ecológico, Eco-Villas y Pool Condo-Hotel Wellness",
         description: lang === 'en'
-          ? "2027 pre-launch ecological wellness resort and condo-hotel in Miches, Dominican Republic. 1 to 3-bedroom A-Frame eco-villas and luxury hotel suites estimated from US$150,000 to US$300,000 with 6%–12% estimated annual Hotel Pool return, 30 days/year owner use, and 10%/40%/50% payment plan."
+          ? "2027 pre-launch sustainable eco-tourism resort and luxury wellness condo-hotel in Miches, Dominican Republic. 1 to 3-bedroom biophilic A-Frame eco-villas and boutique hotel suites estimated from US$150,000 to US$300,000 with 6%–12% estimated annual Hotel Pool return, 30 days/year owner use, and 10%/40%/50% payment plan."
           : lang === 'fr'
-          ? "Pré-lancement 2027 d'un éco-resort wellness et condo-hôtel de luxe à Miches, République dominicaine. Éco-villas A-Frame 1 à 3 chambres et suites hôtelières estimées entre 150 000 $US et 300 000 $US, rendement annuel estimé 6%–12%, 1 mois d'usage personnel/an et plan 10%/40%/50%."
-          : "Pre-lanzamiento 2027 de resort residencial ecológico y pool condo-hotel wellness en Miches, República Dominicana. Eco-villas A-Frame de 1 a 3 habitaciones y suites hoteleras con precios previstos de US$150,000 a US$300,000, rentabilidad estimada 6%–12% anual, 1 mes de uso al año y plan 10%/40%/50%.",
+          ? "Pré-lancement 2027 d'un éco-resort de tourisme écologique et condo-hôtel wellness de luxe à Miches, République dominicaine. Éco-villas A-Frame biophiliques 1 à 3 chambres et suites hôtelières estimées entre 150 000 $US et 300 000 $US, rendement annuel estimé 6%–12%, 1 mois d'usage personnel/an et plan 10%/40%/50%."
+          : "Pre-lanzamiento 2027 de resort residencial de turismo ecológico y pool condo-hotel wellness en Miches, República Dominicana. Eco-villas A-Frame biofílicas de 1 a 3 habitaciones y suites hoteleras con precios previstos de US$150,000 a US$300,000, rentabilidad estimada 6%–12% anual, 1 mes de uso al año y plan 10%/40%/50%.",
         url: pageUrl,
         inLanguage: lang,
+        keywords: seoKeywords.join(", "),
+        contentLocation: {
+          '@type': 'Place',
+          name: 'Miches, El Seibo, Dominican Republic',
+          geo: {
+            '@type': 'GeoCoordinates',
+            latitude: 18.9836,
+            longitude: -69.0476,
+          },
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: 'Miches',
+            addressRegion: 'El Seibo',
+            addressCountry: 'DO',
+          },
+        },
         image: [
           `${baseUrl}${PORTADA_OG_JPG}`,
           `${baseUrl}${HERO_NIGHT_WEBP}`,
           `${baseUrl}/images/miches-eco-resort-villa-a-frame-piscina-privada.webp`,
           `${baseUrl}/images/miches-eco-resort-casa-club-infinity-pool.webp`,
+          `${baseUrl}/images/miches-eco-resort-huertos-organicos-invernadero.webp`,
+          `${baseUrl}/images/miches-eco-resort-wellness-spa-yoga-deck.webp`,
         ],
         provider: {
           '@type': 'RealEstateAgent',
@@ -284,6 +322,39 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
           highPrice: 300000,
           offerCount: 64,
         },
+      },
+      {
+        '@type': 'Resort',
+        '@id': `${pageUrl}#resort`,
+        name: "Miches Eco-Resort",
+        description: lang === 'en'
+          ? "Luxury biophilic Wellness & Eco-Resort and Pool Condo-Hotel along the Mojica River in Miches, Dominican Republic."
+          : lang === 'fr'
+          ? "Éco-Resort Wellness biophilique de luxe et Pool Condo-Hôtel le long de la rivière Mójica à Miches, République dominicaine."
+          : "Eco-Resort Wellness biofílico de lujo y Pool Condo-Hotel junto al Río Mójica en Miches, República Dominicana.",
+        url: pageUrl,
+        image: `${baseUrl}${PORTADA_OG_JPG}`,
+        priceRange: "US$150,000 - US$300,000",
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: 'Miches',
+          addressRegion: 'El Seibo',
+          addressCountry: 'DO',
+        },
+        geo: {
+          '@type': 'GeoCoordinates',
+          latitude: 18.9836,
+          longitude: -69.0476,
+        },
+        amenityFeature: [
+          { '@type': 'LocationFeatureSpecification', name: '64 A-Frame Eco-Villas with Private Pools', value: true },
+          { '@type': 'LocationFeatureSpecification', name: 'Boutique Hotel Suites (Luxury Hotel Brand Pool)', value: true },
+          { '@type': 'LocationFeatureSpecification', name: 'Forest Wellness Spa, Sauna & Yoga Decks', value: true },
+          { '@type': 'LocationFeatureSpecification', name: 'Organic Orchards & Farm-to-Table Gastronomy', value: true },
+          { '@type': 'LocationFeatureSpecification', name: 'Panoramic Clubhouse & Infinity Pool', value: true },
+          { '@type': 'LocationFeatureSpecification', name: 'Mojica River Decks & Nature Trails', value: true },
+          { '@type': 'LocationFeatureSpecification', name: 'Paddle Tennis Courts & Electric Golf Carts', value: true },
+        ],
       },
       {
         '@type': 'FAQPage',
@@ -394,6 +465,8 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
           </div>
           <div className="w-full lg:w-1/2 space-y-4 md:space-y-6">
             <ReadMore
+              moreText={readMoreLabel}
+              lessText={readLessLabel}
               preview={
                 <>
                   <h2 className="text-3xl md:text-4xl lg:text-5xl font-serif font-bold text-luxury-gold uppercase tracking-wider mb-4 md:mb-6 leading-tight">
@@ -455,6 +528,8 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
               {lang === 'en' ? 'Respect for the Environment' : lang === 'fr' ? 'Respect de l\'Environnement' : 'Respeto por el Entorno'}
             </h3>
             <ReadMore
+              moreText={readMoreLabel}
+              lessText={readLessLabel}
               preview={
                 <ul className="space-y-4">
                   {[
@@ -546,6 +621,8 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
           </div>
           <div className="w-full lg:w-1/2 space-y-4 md:space-y-6">
             <ReadMore
+              moreText={readMoreLabel}
+              lessText={readLessLabel}
               preview={
                 <>
                   <h2 className="text-3xl md:text-4xl lg:text-5xl font-serif font-bold text-luxury-gold uppercase tracking-wider mb-4 md:mb-6 leading-tight">
@@ -617,6 +694,8 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
             />
           </div>
           <ReadMore
+            moreText={readMoreLabel}
+            lessText={readLessLabel}
             preview={
               <>
                 <p className="text-xl text-gray-300 leading-relaxed mb-6">
@@ -728,6 +807,7 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
               </p>
             }
             moreText={lang === 'en' ? 'See all Amenities' : lang === 'fr' ? 'Voir toutes les Commodités' : 'Ver todas las Amenidades'}
+            lessText={lang === 'en' ? 'Hide Amenities' : lang === 'fr' ? 'Masquer les Commodités' : 'Ocultar Amenidades'}
           >
             <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 text-gray-300 mt-6 bg-white/5 p-4 sm:p-6 md:p-8 rounded-xl border border-white/10 text-sm md:text-base">
               <li className="flex items-center gap-3"><span className="text-luxury-gold">✓</span> {lang === 'en' ? '64 A-Frame luxury eco-villas (1 to 3 bedrooms)' : lang === 'fr' ? '64 éco-villas A-Frame de luxe (1 à 3 chambres)' : '64 eco-villas A-Frame de lujo (1 a 3 habitaciones)'}</li>
@@ -1052,6 +1132,8 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
               {lang === 'en' ? '🏨 Five-Star Hospitality + Smart Investment' : lang === 'fr' ? '🏨 Hôtellerie 5 Étoiles + Investissement' : '🏨 Hotelería de Lujo + Inversión'}
             </h2>
             <ReadMore
+              moreText={readMoreLabel}
+              lessText={readLessLabel}
               preview={
                 <p className="text-gray-300 text-lg leading-relaxed">
                   {lang === 'en' ? 'Beyond being a restorative sanctuary to unwind and reconnect, Miches Eco-Resort is structured under a Pool Condo-Hotel & Residential Resort model operated by a luxury hotel brand under a holistic Wellness & Eco-Resort concept.' : lang === 'fr' ? 'Au-delà d\'être un sanctuaire régénérateur pour se ressourcer, Miches Eco-Resort est structuré selon un modèle Pool Condo-Hôtel & Resort Résidentiel opéré par une chaîne hôtelière de luxe sous le concept Wellness & Éco-Resort.' : 'Además de ser un santuario para vivir y desconectarse, Miches Eco-Resort ha sido concebido bajo un modelo Pool Condo-Hotel y Resort Residencial operado por una cadena hotelera de lujo bajo el concepto Wellness & Eco-Resort.'}
@@ -1112,6 +1194,8 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
               <Image src="/images/logo-pci-construction-gold.webp" alt="PCI Construction Group" width={160} height={80} className="object-contain drop-shadow-md w-[110px] sm:w-[160px]" />
             </div>
             <ReadMore
+              moreText={readMoreLabel}
+              lessText={readLessLabel}
               preview={
                 <p className="text-gray-300 text-lg leading-relaxed">
                   {lang === 'en' ? 'This future project will be jointly developed by Punta Cana Investments and PCI CONSTRUCTION GROUP PUNTA CANA, companies focused on the development of modern, sustainable, and high architectural value projects in the Dominican Republic.' : lang === 'fr' ? 'Ce futur projet sera développé conjointement par Punta Cana Investments et PCI CONSTRUCTION GROUP PUNTA CANA, des entreprises axées sur le développement de projets modernes, durables et à haute valeur architecturale en République Dominicaine.' : 'Este futuro proyecto será desarrollado conjuntamente por Punta Cana Investments y PCI CONSTRUCTION GROUP PUNTA CANA, empresas enfocadas en el desarrollo de proyectos modernos, sostenibles y de alto valor arquitectónico en la República Dominicana.'}
