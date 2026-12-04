@@ -110,6 +110,25 @@ export default async function LocalDraftPreviewPage({
       ? property.features[lang]
       : property.features?.es) || [];
 
+  const previewMarkdownComponents = {
+    p: ({ node, ...props }: any) => <p className="mb-4 text-gray-300 leading-relaxed text-base md:text-lg" {...props} />,
+    h2: ({ node, ...props }: any) => (
+      <h2 className="text-2xl md:text-3xl font-serif font-bold bg-gradient-to-r from-luxury-gold via-yellow-200 to-luxury-gold bg-clip-text text-transparent mt-8 mb-4" {...props} />
+    ),
+    h3: ({ node, ...props }: any) => (
+      <h3 className="text-xl md:text-2xl font-serif font-bold bg-gradient-to-r from-luxury-gold via-yellow-200 to-luxury-gold bg-clip-text text-transparent mt-6 mb-3" {...props} />
+    ),
+    h4: ({ node, ...props }: any) => (
+      <h4 className="text-lg md:text-xl font-serif font-bold bg-gradient-to-r from-luxury-gold via-yellow-200 to-luxury-gold bg-clip-text text-transparent mt-4 mb-2" {...props} />
+    ),
+    strong: ({ node, ...props }: any) => <strong className="font-bold text-white" {...props} />,
+    ul: ({ node, ...props }: any) => <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300" {...props} />,
+    li: ({ node, ...props }: any) => <li className="leading-relaxed" {...props} />,
+    a: ({ node, ...props }: any) => (
+      <a className="text-luxury-gold underline underline-offset-4 decoration-luxury-gold/80 hover:text-white font-medium transition-all" {...props} />
+    ),
+  };
+
   const previewTypologies = getPropertyTypologies(property);
   if (previewTypologies.length >= 2) {
     const disp = ((property as any)?.display || (property as any)?.specs?.display || {}) as Record<string, any>;
@@ -144,9 +163,13 @@ export default async function LocalDraftPreviewPage({
           showRoi={disp.show_roi_calculator !== false && property.status === "sale"}
           defaultConfotur={disp.show_confotur === false ? false : undefined}
           descriptionNode={
-            <div className="prose prose-invert max-w-none">
-              <h2 className="text-2xl font-serif text-luxury-gold mb-4">Descripción</h2>
-              {desc ? <ReactMarkdown>{desc}</ReactMarkdown> : <p className="text-gray-400 italic">Sin descripción todavía.</p>}
+            <div>
+              <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider">
+                {lang === "en" ? "Description" : lang === "fr" ? "Description" : "Descripción"}
+              </h2>
+              <div className="text-gray-300 leading-relaxed text-lg">
+                {desc ? <ReactMarkdown components={previewMarkdownComponents}>{desc}</ReactMarkdown> : <p className="text-gray-400 italic">Sin descripción todavía.</p>}
+              </div>
             </div>
           }
           commercialDetailsNode={<PropertyCommercialDetails property={property as any} lang={lang} />}
@@ -346,13 +369,17 @@ export default async function LocalDraftPreviewPage({
             )}
 
             {/* Description */}
-            <div className="prose prose-invert max-w-none">
-              <h2 className="text-2xl font-serif text-luxury-gold mb-4">Descripción</h2>
-              {desc ? (
-                <ReactMarkdown>{desc}</ReactMarkdown>
-              ) : (
-                <p className="text-gray-400 italic">Sin descripción todavía.</p>
-              )}
+            <div>
+              <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider">
+                {lang === "en" ? "Description" : lang === "fr" ? "Description" : "Descripción"}
+              </h2>
+              <div className="text-gray-300 leading-relaxed text-lg">
+                {desc ? (
+                  <ReactMarkdown components={previewMarkdownComponents}>{desc}</ReactMarkdown>
+                ) : (
+                  <p className="text-gray-400 italic">Sin descripción todavía.</p>
+                )}
+              </div>
             </div>
 
             {/* Payment Plan & Confirmed Technical Specs */}
