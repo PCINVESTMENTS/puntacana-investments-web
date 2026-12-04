@@ -26,6 +26,9 @@ interface ContactFormProps {
     className?: string; // Allow custom styling
     lang?: string;
     propertyData?: string;
+    ctaLabel?: string;
+    messagePlaceholder?: string;
+    intentChips?: Array<{ label: string; message: string }>;
 }
 
 const initialState = {
@@ -33,9 +36,21 @@ const initialState = {
     message: '',
 };
 
-export default function ContactForm({ dict, subject, className, lang = 'en', propertyData }: ContactFormProps) {
+export default function ContactForm({
+    dict,
+    subject,
+    className,
+    lang = 'en',
+    propertyData,
+    ctaLabel,
+    messagePlaceholder,
+    intentChips,
+}: ContactFormProps) {
     const [state, formAction, isPending] = useActionState(submitContactForm, initialState);
     const formRef = useRef<HTMLFormElement>(null);
+    const messageRef = useRef<HTMLTextAreaElement>(null);
+    const [messageValue, setMessageValue] = useState('');
+    const [selectedChip, setSelectedChip] = useState('');
     const [utmParams, setUtmParams] = useState({
         utm_source: '',
         utm_medium: '',
@@ -219,24 +234,63 @@ export default function ContactForm({ dict, subject, className, lang = 'en', pro
                 />
             </div>
 
+            {Array.isArray(intentChips) && intentChips.length > 0 && (
+                <div className="space-y-2" data-contact-intent-chips="true">
+                    <span className="block text-[11px] uppercase tracking-wider text-gray-300 font-semibold">
+                        {lang === 'en'
+                            ? 'Quick select your request:'
+                            : lang === 'fr'
+                            ? 'Sélection rapide de votre demande :'
+                            : 'Elige rápido qué deseas recibir:'}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                        {intentChips.map((chip) => {
+                            const active = selectedChip === chip.label;
+                            return (
+                                <button
+                                    key={chip.label}
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedChip(chip.label);
+                                        setMessageValue(chip.message);
+                                        messageRef.current?.focus();
+                                    }}
+                                    className={`text-[11px] px-2.5 py-1.5 rounded-full border transition-all cursor-pointer text-left ${
+                                        active
+                                            ? 'bg-luxury-gold text-black border-luxury-gold font-bold'
+                                            : 'bg-zinc-900/90 border-luxury-gold/35 text-gray-200 hover:border-luxury-gold hover:text-luxury-gold'
+                                    }`}
+                                >
+                                    {chip.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+
             <div className="space-y-2">
                 <label htmlFor="message" className="text-sm uppercase tracking-wider text-luxury-gold">
                     {dict.message}
                 </label>
                 <textarea
+                    ref={messageRef}
                     id="message"
                     name="message"
-                    rows={5}
-                    placeholder={dict.placeholders.message}
+                    rows={4}
+                    value={messageValue}
+                    onChange={(e) => setMessageValue(e.target.value)}
+                    placeholder={messagePlaceholder || dict.placeholders.message}
                     required
-                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-luxury-gold rounded-lg px-4 py-3 text-white placeholder-zinc-600 outline-none transition-colors resize-none"
+                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-luxury-gold rounded-lg px-4 py-3 text-white placeholder-zinc-500 outline-none transition-colors resize-none"
                 />
             </div>
 
             <button
                 type="submit"
                 disabled={isPending}
-                className="w-full bg-luxury-gold text-black font-semibold py-4 rounded-lg hover:bg-white transition-colors flex items-center justify-center gap-2 group disabled:opacity-70 disabled:cursor-not-allowed"
+                data-contact-submit-cta="true"
+                className="w-full bg-luxury-gold text-black font-bold py-4 px-5 rounded-lg hover:bg-white transition-all shadow-lg shadow-luxury-gold/15 flex items-center justify-center gap-2 group disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer uppercase tracking-wider text-xs sm:text-sm"
             >
                 {isPending ? (
                     <>
@@ -246,7 +300,7 @@ export default function ContactForm({ dict, subject, className, lang = 'en', pro
                 ) : (
                     <>
                         <FaPaperPlane aria-hidden="true" className="group-hover:translate-x-1 transition-transform" />
-                        {dict.send}
+                        {ctaLabel || dict.send}
                     </>
                 )}
             </button>

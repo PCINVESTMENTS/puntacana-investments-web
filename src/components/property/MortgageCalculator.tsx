@@ -113,9 +113,9 @@ export default function MortgageCalculator({ price, lang = "es" }: MortgageCalcu
 
     return (
         <div className="bg-dark-gray p-8 border border-white/5 rounded-lg" data-mortgage-calculator="true" data-lang={l}>
-            <h3 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider flex items-center gap-3">
+            <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider flex items-center gap-3">
                 <FaCalculator /> {copy.title}
-            </h3>
+            </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {/* Inputs */}

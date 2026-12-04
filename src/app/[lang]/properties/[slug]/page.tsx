@@ -510,6 +510,15 @@ function generateJsonLd(
         }
     }
 
+    const localizedAmenities = property.features?.[lang as 'en' | 'es' | 'fr'] || property.features?.es || [];
+    if (Array.isArray(localizedAmenities) && localizedAmenities.length > 0) {
+        propertyEntity.amenityFeature = localizedAmenities.slice(0, 18).map((feat: string) => ({
+            '@type': 'LocationFeatureSpecification',
+            name: feat,
+            value: true,
+        }));
+    }
+
     const isRent = property.status === 'rent';
 
     // In Sanity and local dataset, property.status strictly represents transaction mode ('sale' | 'rent').
@@ -560,6 +569,8 @@ function generateJsonLd(
         }
     };
 
+    const rawCustomKwLd = (property.seo as any)?.keywords?.[lang as 'en' | 'es' | 'fr'];
+    const customSeoKeywordsLd: string[] = Array.isArray(rawCustomKwLd) ? rawCustomKwLd : [];
     const semanticKeywords = buildPropertySemanticKeywords(
         {
             title: property.title,
@@ -573,7 +584,8 @@ function generateJsonLd(
             hasNightly: pricingLd.hasNightly,
             hasMonthly: pricingLd.hasMonthly,
         },
-        lang
+        lang,
+        customSeoKeywordsLd
     );
 
     const listingNode: Record<string, any> = {
@@ -599,7 +611,39 @@ function generateJsonLd(
         areaServed: INTERNATIONAL_AREA_SERVED,
     };
 
-    const graph: Record<string, any>[] = [listingNode, orgNode];
+    const subzoneSlug = String((property as any)?.specs?.subzone_slug || property.location || 'puntacana').trim().toLowerCase();
+    const breadcrumbNode: Record<string, any> = {
+        '@type': 'BreadcrumbList',
+        '@id': `${listingUrl}#breadcrumb`,
+        itemListElement: [
+            {
+                '@type': 'ListItem',
+                position: 1,
+                name: lang === 'en' ? 'Home' : lang === 'fr' ? 'Accueil' : 'Inicio',
+                item: `${baseUrl}/${lang}`,
+            },
+            {
+                '@type': 'ListItem',
+                position: 2,
+                name: lang === 'en' ? 'Properties' : lang === 'fr' ? 'Propriétés' : 'Propiedades',
+                item: `${baseUrl}/${lang}/properties`,
+            },
+            {
+                '@type': 'ListItem',
+                position: 3,
+                name: property.locationLabel || 'Punta Cana',
+                item: `${baseUrl}/${lang}/locations/${subzoneSlug}`,
+            },
+            {
+                '@type': 'ListItem',
+                position: 4,
+                name: localizedTitle,
+                item: listingUrl,
+            },
+        ],
+    };
+
+    const graph: Record<string, any>[] = [listingNode, orgNode, breadcrumbNode];
 
     const fv = seoPayload?.featured_video;
     const effectiveVideoUrl = (fv?.content_url || property.videoUrl || '').trim();
@@ -1057,6 +1101,8 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                             price={property.price}
                                             dict={dict.calculator}
                                             propertyType={property.type}
+                                            initialNightlyRate={Number((property as any)?.specs?.roi_nightly_rate || 0) || undefined}
+                                            defaultConfotur={disp.show_confotur === false ? false : undefined}
                                         />
                                     )}
 
@@ -1137,42 +1183,181 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                     />
                                 );
                             })()}
-                            <h3 className="text-xl font-bold text-white mb-2">{dict.contact.title}</h3>
-                            <p className="text-gray-400 text-sm mb-6">
-                                {dict.contact.subtitle}
-                            </p>
+                            {(() => {
+                                const isPreSale = Boolean(
+                                    property.preConstruction ||
+                                    property.preLaunch ||
+                                    (property as any).commercialStage === 'off_plan' ||
+                                    (property as any).commercialStage === 'pre_construction' ||
+                                    (property as any).commercialStage === 'under_construction'
+                                );
+                                const isRentOp = property.status === 'rent';
+                                const salesBadge =
+                                    lang === 'en'
+                                        ? 'PRIVATE ADVISORY · RESPONSE IN MINUTES'
+                                        : lang === 'fr'
+                                        ? 'CONSEIL PRIVÉ · RÉPONSE RAPIDE'
+                                        : 'ASESORÍA PRIVADA · RESPUESTA EN MINUTOS';
+                                const salesHeading = isRentOp
+                                    ? lang === 'en'
+                                        ? 'Check Dates & Reserve Your Stay Today'
+                                        : lang === 'fr'
+                                        ? 'Vérifiez les Dates et Réservez Votre Séjour'
+                                        : 'Consulta Fechas y Reserva tu Estadía Hoy'
+                                    : isPreSale
+                                    ? lang === 'en'
+                                        ? 'Secure Your Unit Today — Live Availability & Price List'
+                                        : lang === 'fr'
+                                        ? 'Réservez Votre Unité — Disponibilités et Tarifs Officiels'
+                                        : 'Asegura tu Unidad Hoy — Recibe Disponibilidad y Precios'
+                                    : lang === 'en'
+                                    ? 'Interested in This Property? Request Private Details'
+                                    : lang === 'fr'
+                                    ? 'Intéressé par Cette Propriété ? Demandez le Dossier Privé'
+                                    : '¿Te Interesa Esta Propiedad? Recibe Dossier y Cita Privada';
+                                const salesSub =
+                                    lang === 'en'
+                                        ? 'Speak directly with our senior Punta Cana Investments advisors — zero obligation, direct developer conditions.'
+                                        : lang === 'fr'
+                                        ? 'Échangez directement avec nos conseillers Punta Cana Investments — sans engagement, conditions directes promoteur.'
+                                        : 'Recibe atención directa de nuestro equipo en Punta Cana Investments — sin compromiso y con condiciones directas.';
+                                const trustPoints =
+                                    lang === 'en'
+                                        ? [
+                                              'Updated availability & official price list',
+                                              'Tailored payment plan & realistic ROI breakdown',
+                                              'Private visit, virtual tour & legal guidance included',
+                                          ]
+                                        : lang === 'fr'
+                                        ? [
+                                              'Disponibilités en direct et grille tarifaire officielle',
+                                              'Plan de paiement sur mesure et projection ROI détaillée',
+                                              'Visite privée ou virtuelle et conseil juridique offerts',
+                                          ]
+                                        : [
+                                              'Disponibilidad actualizada y lista oficial de precios',
+                                              'Plan de pago flexible y proyección real de retorno (ROI)',
+                                              'Visita privada, tour virtual y asesoría legal sin costo',
+                                          ];
+                                const intentChips =
+                                    lang === 'en'
+                                        ? [
+                                              {
+                                                  label: 'Price list & floor plans',
+                                                  message: `Hello, I am interested in "${translatedTitle}". Please send me the updated price list, available units, and floor plans.`,
+                                              },
+                                              {
+                                                  label: 'Private / virtual tour',
+                                                  message: `Hello, I would like to schedule a private visit or live virtual tour for "${translatedTitle}".`,
+                                              },
+                                              {
+                                                  label: 'Payment plan & reservation',
+                                                  message: `Hello, please share the payment plan, reservation process, and estimated rental ROI for "${translatedTitle}".`,
+                                              },
+                                          ]
+                                        : lang === 'fr'
+                                        ? [
+                                              {
+                                                  label: 'Tarifs et plans',
+                                                  message: `Bonjour, je suis intéressé(e) par « ${translatedTitle} ». Merci de m'envoyer la liste des prix à jour, les unités disponibles et les plans.`,
+                                              },
+                                              {
+                                                  label: 'Visite privée / virtuelle',
+                                                  message: `Bonjour, je souhaite planifier une visite privée ou virtuelle en direct pour « ${translatedTitle} ».`,
+                                              },
+                                              {
+                                                  label: 'Plan de paiement & réservation',
+                                                  message: `Bonjour, pouvez-vous m'envoyer le plan de paiement, les conditions de réservation et l'estimation ROI pour « ${translatedTitle} » ?`,
+                                              },
+                                          ]
+                                        : [
+                                              {
+                                                  label: 'Lista de precios y planos',
+                                                  message: `Hola, estoy interesado en "${translatedTitle}". Por favor envíenme la lista de precios actualizada, unidades disponibles y planos.`,
+                                              },
+                                              {
+                                                  label: 'Agendar visita / tour virtual',
+                                                  message: `Hola, me gustaría agendar una visita privada o recorrido virtual en vivo para conocer "${translatedTitle}".`,
+                                              },
+                                              {
+                                                  label: 'Plan de pago y reserva',
+                                                  message: `Hola, quisiera recibir detalles del plan de pago, proceso de reserva y proyección de rentabilidad de "${translatedTitle}".`,
+                                              },
+                                          ];
+                                const ctaLabel = isRentOp
+                                    ? lang === 'en'
+                                        ? 'Check Availability Now'
+                                        : lang === 'fr'
+                                        ? 'Vérifier les Disponibilités'
+                                        : 'Consultar Disponibilidad Ahora'
+                                    : lang === 'en'
+                                    ? 'Get Availability & Pricing Now'
+                                    : lang === 'fr'
+                                    ? 'Recevoir Disponibilités et Tarifs'
+                                    : 'Solicitar Disponibilidad y Precios';
+                                const msgPlaceholder =
+                                    lang === 'en'
+                                        ? `Tell us if you prefer prices, floor plans, or a call about ${translatedTitle}...`
+                                        : lang === 'fr'
+                                        ? `Indiquez si vous souhaitez les tarifs, plans ou un appel pour ${translatedTitle}...`
+                                        : `Cuéntanos si deseas lista de precios, planos o agendar una llamada sobre ${translatedTitle}...`;
+                                return (
+                                    <div data-property-vip-inquiry="true">
+                                        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-luxury-gold bg-luxury-gold/10 border border-luxury-gold/30 px-2.5 py-1 rounded-full mb-3">
+                                            ★ {salesBadge}
+                                        </span>
+                                        <h2 className="text-xl md:text-2xl font-serif font-bold text-white leading-snug mb-2">
+                                            {salesHeading}
+                                        </h2>
+                                        <p className="text-gray-300 text-xs sm:text-sm leading-relaxed mb-4">
+                                            {salesSub}
+                                        </p>
+                                        <ul className="space-y-1.5 mb-5 bg-black/40 border border-white/10 rounded-lg p-3">
+                                            {trustPoints.map((pt) => (
+                                                <li key={pt} className="flex items-start gap-2 text-xs text-gray-200">
+                                                    <FaCheck aria-hidden="true" className="text-luxury-gold mt-0.5 shrink-0 text-[11px]" />
+                                                    <span>{pt}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
 
-                            <ContactForm
-                                dict={dict.contact.form}
-                                subject={`${lang === 'en' ? 'Inquiry about' : lang === 'fr' ? 'Demande concernant' : 'Consulta sobre'}: ${translatedTitle}`}
-                                className="mt-4"
-                                lang={lang}
-                                propertyData={JSON.stringify({
-                                    id: property.id,
-                                    technicalId: property.id,
-                                    idSource: isLocalSandboxEnabled() ? 'Catálogo Local Fases 1–8' : 'Sanity CMS (campo id)',
-                                    title: translatedTitle,
-                                    internal_code: (property as any).internal_code || null,
-                                    permanentCode: (property as any).internal_code || null,
-                                    canonical_key: (property as any).canonical_key || null,
-                                    code_number: (property as any).code_number || null,
-                                    slug: property.slug,
-                                    location: property.locationLabel,
-                                    price: property.price,
-                                    isStartingPrice: Boolean(
-                                        !property.hideFromLabel &&
-                                        (property.preConstruction ||
-                                            property.preLaunch ||
-                                            (property as any).commercialStage === 'off_plan' ||
-                                            (property as any).commercialStage === 'under_construction') &&
-                                        property.status !== 'rent' &&
-                                        property.type !== 'land' &&
-                                        property.type !== 'commercial'
-                                    ),
-                                    area: property.area,
-                                    type: property.type
-                                })}
-                            />
+                                        <ContactForm
+                                            dict={dict.contact.form}
+                                            subject={`${lang === 'en' ? 'Inquiry about' : lang === 'fr' ? 'Demande concernant' : 'Consulta sobre'}: ${translatedTitle}`}
+                                            className="mt-2"
+                                            lang={lang}
+                                            ctaLabel={ctaLabel}
+                                            messagePlaceholder={msgPlaceholder}
+                                            intentChips={intentChips}
+                                            propertyData={JSON.stringify({
+                                                id: property.id,
+                                                technicalId: property.id,
+                                                idSource: isLocalSandboxEnabled() ? 'Catálogo Local Fases 1–8' : 'Sanity CMS (campo id)',
+                                                title: translatedTitle,
+                                                internal_code: (property as any).internal_code || null,
+                                                permanentCode: (property as any).internal_code || null,
+                                                canonical_key: (property as any).canonical_key || null,
+                                                code_number: (property as any).code_number || null,
+                                                slug: property.slug,
+                                                location: property.locationLabel,
+                                                price: property.price,
+                                                isStartingPrice: Boolean(
+                                                    !property.hideFromLabel &&
+                                                    (property.preConstruction ||
+                                                        property.preLaunch ||
+                                                        (property as any).commercialStage === 'off_plan' ||
+                                                        (property as any).commercialStage === 'under_construction') &&
+                                                    property.status !== 'rent' &&
+                                                    property.type !== 'land' &&
+                                                    property.type !== 'commercial'
+                                                ),
+                                                area: property.area,
+                                                type: property.type
+                                            })}
+                                        />
+                                    </div>
+                                );
+                            })()}
 
                             <div className="mt-6 pt-6 border-t border-white/10">
                                 <BrochureVipDownloadButton
@@ -1183,10 +1368,25 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                 />
                             </div>
 
-                            <div className="mt-6 text-center pt-6 border-t border-white/10">
-                                <p className="text-sm text-gray-300 font-medium mb-4">WhatsApp:</p>
-                                <a href={officialWa.wa_url} data-official-whatsapp-link="true" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 text-green-500 hover:text-green-400 font-bold text-lg transition-colors min-h-[48px]">
-                                    <FaWhatsapp aria-hidden="true" className="text-2xl" /> {lang === 'en' ? 'Direct Chat' : lang === 'fr' ? 'Chat Direct' : 'Chat Directo'}
+                            <div className="mt-5 text-center pt-5 border-t border-white/10">
+                                <p className="text-xs uppercase tracking-wider text-gray-400 font-semibold mb-3">
+                                    {lang === 'en' ? 'Prefer instant WhatsApp?' : lang === 'fr' ? 'Préférez WhatsApp direct ?' : '¿Prefieres atención inmediata por WhatsApp?'}
+                                </p>
+                                <a
+                                    href={officialWa.wa_url}
+                                    data-official-whatsapp-link="true"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-full flex items-center justify-center gap-2.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 hover:text-emerald-200 font-bold text-sm py-3 px-4 rounded-lg transition-all min-h-[48px]"
+                                >
+                                    <FaWhatsapp aria-hidden="true" className="text-xl shrink-0" />
+                                    <span>
+                                        {lang === 'en'
+                                            ? 'Chat Directly on WhatsApp'
+                                            : lang === 'fr'
+                                            ? 'Discuter Directement sur WhatsApp'
+                                            : 'Hablar Ahora por WhatsApp'}
+                                    </span>
                                 </a>
                             </div>
 

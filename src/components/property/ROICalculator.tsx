@@ -24,13 +24,31 @@ interface ROICalculatorProps {
         disclaimer: string;
     };
     propertyType: string;
+    initialNightlyRate?: number;
+    defaultConfotur?: boolean;
 }
 
-export default function ROICalculator({ price, dict, propertyType }: ROICalculatorProps) {
-    const [nightlyRate, setNightlyRate] = useState(price > 500000 ? 500 : 150);
+export default function ROICalculator({
+    price,
+    dict,
+    propertyType,
+    initialNightlyRate,
+    defaultConfotur,
+}: ROICalculatorProps) {
+    const resolvedInitialRate =
+        initialNightlyRate && initialNightlyRate >= 50
+            ? Math.round(initialNightlyRate / 10) * 10
+            : propertyType === "villa"
+            ? price > 500000
+                ? 500
+                : 200
+            : price > 500000
+            ? 500
+            : 150;
+    const [nightlyRate, setNightlyRate] = useState(resolvedInitialRate);
     const [occupancy, setOccupancy] = useState(65);
     const [managementFee, setManagementFee] = useState(20);
-    const [useConfotur, setUseConfotur] = useState(true);
+    const [useConfotur, setUseConfotur] = useState(defaultConfotur ?? true);
 
     // Results
     const [annualGross, setAnnualGross] = useState(0);
@@ -69,13 +87,13 @@ export default function ROICalculator({ price, dict, propertyType }: ROICalculat
     };
 
     return (
-        <div className="bg-dark-gray p-8 border border-white/5 rounded-lg relative overflow-hidden">
+        <div className="bg-dark-gray p-8 border border-white/5 rounded-lg relative overflow-hidden" data-roi-calculator="true" data-initial-nightly-rate={resolvedInitialRate}>
             {/* Background Texture/glow */}
             <div className="absolute top-0 right-0 w-64 h-64 bg-luxury-gold/5 blur-3xl rounded-full -mr-32 -mt-32 pointer-events-none"></div>
 
-            <h3 className="text-2xl font-serif font-bold text-luxury-gold mb-2 uppercase tracking-wider flex items-center gap-3">
+            <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-2 uppercase tracking-wider flex items-center gap-3">
                 <FaChartLine /> {dict.title}
-            </h3>
+            </h2>
             <p className="text-gray-400 text-sm mb-8 font-light">
                 {dict.description}
             </p>
@@ -86,10 +104,11 @@ export default function ROICalculator({ price, dict, propertyType }: ROICalculat
                     <div>
                         <label className="block text-gray-400 text-xs uppercase font-bold mb-3 flex justify-between">
                             <span>{dict.avgNightlyRate}</span>
-                            <span className="text-luxury-gold font-bold">{formatCurrency(nightlyRate)}</span>
+                            <span data-roi-nightly-value="true" className="text-luxury-gold font-bold">{formatCurrency(nightlyRate)}</span>
                         </label>
                         <input
                             type="range"
+                            data-roi-nightly-slider="true"
                             min="50"
                             max={Math.max(1000, price * 0.005)}
                             step="10"
