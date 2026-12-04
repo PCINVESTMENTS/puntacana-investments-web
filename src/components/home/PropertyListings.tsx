@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Property } from "@/data/properties";
-import { FaBed, FaBath, FaRulerCombined, FaSearch, FaArrowRight, FaExchangeAlt, FaHeart } from "react-icons/fa";
+import { FaBed, FaBath, FaRulerCombined, FaSearch, FaArrowRight, FaExchangeAlt, FaHeart, FaWhatsapp, FaCrown } from "react-icons/fa";
 import { ScrollReveal } from "../ui/ScrollReveal";
 import { useCompare } from "@/components/property/CompareContext";
 import { useFavorites } from "@/components/property/FavoritesContext";
@@ -13,6 +13,14 @@ import FavoriteButton from "@/components/property/FavoriteButton";
 import PropertyCardCarousel from "@/components/property/PropertyCardCarousel";
 import BrochureVipDownloadButton from "@/components/property/BrochureVipDownloadButton";
 import { getRentalPricingSummary } from "@/lib/propertyPricing";
+import {
+    computeLocationZoneCounts,
+    getDestinationBySlug,
+    getGroupedSubzonesForDestination,
+    getSubzoneBySlug,
+    getSubzonesForDestination,
+    matchesLocationAndZone,
+} from "@/lib/locationTaxonomy";
 
 interface PropertyListingsProps {
     dict: {
@@ -55,6 +63,7 @@ interface PropertyListingsProps {
     sectionTitle?: string;
     initialFilters?: {
         location?: string;
+        zone?: string;
         type?: string;
         status?: string;
         maxPrice?: string;
@@ -63,6 +72,7 @@ interface PropertyListingsProps {
     exploreLink?: string;
     initialData: Property[];
     isH1?: boolean;
+    hideSectionHeader?: boolean;
     preserveInitialOrder?: boolean;
     locationPlacements?: Record<string, string[]>;
 }
@@ -195,11 +205,14 @@ function PropertyListingsContent({
     exploreLink,
     initialData,
     isH1 = false,
+    hideSectionHeader = false,
     preserveInitialOrder = false,
     locationPlacements = EMPTY_LOCATION_PLACEMENTS,
 }: PropertyListingsProps) {
     const searchParams = useSearchParams();
+    const l = lang === "en" ? "en" : lang === "fr" ? "fr" : "es";
     const initialLoc = searchParams.get("location") || initialFilters.location || "all";
+    const initialZone = searchParams.get("zone") || initialFilters.zone || "all";
 
     const sortByLocationPlacement = (list: Property[], locKey: string) => {
         if (featured || !locKey || locKey === "all") return list;
@@ -219,12 +232,9 @@ function PropertyListingsContent({
         if (preserveInitialOrder && featured) {
             return initialData.slice(0, featuredLimit);
         }
-        if (!featured && initialLoc && initialLoc !== "all") {
-            const locFiltered = initialData.filter(
-                (p) =>
-                    p.location === initialLoc ||
-                    (initialLoc === "bavaro" && ["vistacana", "whitesands"].includes(p.location)) ||
-                    (initialLoc === "puntacana" && p.location.toLowerCase().includes("puntacana"))
+        if (!featured && ((initialLoc && initialLoc !== "all") || (initialZone && initialZone !== "all"))) {
+            const locFiltered = initialData.filter((p) =>
+                matchesLocationAndZone(p, initialLoc, initialZone)
             );
             return sortByLocationPlacement(locFiltered, initialLoc);
         }
@@ -234,22 +244,44 @@ function PropertyListingsContent({
     // Initialize state from URL params if available, else default (or featured defaults)
     const { isFavorite, count: favCount } = useFavorites();
     const [selectedLocation, setSelectedLocation] = useState(initialLoc);
+    const [selectedZone, setSelectedZone] = useState(initialZone);
     const [selectedType, setSelectedType] = useState(searchParams.get("type") || initialFilters.type || "all");
     const [selectedStatus, setSelectedStatus] = useState(lockedStatus || searchParams.get("status") || initialFilters.status || (featured ? featuredCategory : "all"));
     const [maxPrice, setMaxPrice] = useState(searchParams.get("maxPrice") || initialFilters.maxPrice || "any");
     const [isProject, setIsProject] = useState<string | null>(searchParams.get("project") || null);
     const [favoritesOnly, setFavoritesOnly] = useState(false);
 
+    const zoneCounts = useMemo(
+        () => (featured ? {} : computeLocationZoneCounts(initialData)),
+        [featured, initialData]
+    );
+    const groupedSubzones = useMemo(
+        () => (featured ? [] : getGroupedSubzonesForDestination(selectedLocation, l)),
+        [featured, selectedLocation, l]
+    );
+    const flatSubzones = useMemo(
+        () => (featured ? [] : getSubzonesForDestination(selectedLocation)),
+        [featured, selectedLocation]
+    );
+    const hasSubzones = groupedSubzones.length > 0;
+
+    const handleLocationSelect = (nextLoc: string) => {
+        setSelectedLocation(nextLoc);
+        setSelectedZone("all");
+    };
+
     // Sync with URL changes
     useEffect(() => {
         if (!featured) {
             const loc = searchParams.get("location");
+            const zone = searchParams.get("zone");
             const type = searchParams.get("type");
             const status = searchParams.get("status");
             const price = searchParams.get("maxPrice");
             const project = searchParams.get("project");
 
             if (loc) setSelectedLocation(loc);
+            if (zone) setSelectedZone(zone);
             if (type) setSelectedType(type);
             if (!lockedStatus && status) setSelectedStatus(status);
             if (price) setMaxPrice(price);
@@ -263,10 +295,7 @@ function PropertyListingsContent({
     // Filter Logic
     useEffect(() => {
         let filtered = initialData.filter((p) => {
-            const matchLoc = selectedLocation === "all" ||
-                p.location === selectedLocation ||
-                (selectedLocation === 'bavaro' && ['vistacana', 'whitesands'].includes(p.location)) ||
-                (selectedLocation === 'puntacana' && p.location.toLowerCase().includes('puntacana'));
+            const matchLoc = matchesLocationAndZone(p, selectedLocation, selectedZone);
             const matchType = selectedType === "all" || 
                               p.type === selectedType ||
                               (selectedType === "land-beach" && p.type === "land" && isBeachfrontLand(p));
@@ -279,9 +308,6 @@ function PropertyListingsContent({
 
             // Project logic: preConstruction/preLaunch define a "project"
             const isP = p.preConstruction || p.preLaunch;
-            // If isProject is null or 'all', show everything.
-            // If isProject is 'true', show only projects.
-            // If isProject is 'false', show only non-projects.
             const matchProject = (isProject === null || isProject === "all") ? true : (isProject === "true" ? isP : !isP);
 
             return matchLoc && matchType && matchStatus && matchPrice && matchProject;
@@ -307,7 +333,7 @@ function PropertyListingsContent({
 
         setFilteredProperties(filtered);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedLocation, selectedType, selectedStatus, maxPrice, isProject, favoritesOnly, favCount, featured, featuredCategory, featuredLimit, initialData, preserveInitialOrder, showFeaturedOnly, JSON.stringify(locationPlacements)]);
+    }, [selectedLocation, selectedZone, selectedType, selectedStatus, maxPrice, isProject, favoritesOnly, favCount, featured, featuredCategory, featuredLimit, initialData, preserveInitialOrder, showFeaturedOnly, JSON.stringify(locationPlacements)]);
 
     const formatPrice = (price: number) => {
         return new Intl.NumberFormat("en-US", {
@@ -317,13 +343,26 @@ function PropertyListingsContent({
         }).format(price);
     };
 
+    const activeZoneObj = selectedZone !== "all" ? getSubzoneBySlug(selectedZone) : null;
+    const activeDestObj = selectedLocation !== "all" ? getDestinationBySlug(selectedLocation) : null;
+    const activeZoneDisplayName = activeZoneObj
+        ? activeZoneObj.label[l]
+        : activeDestObj
+        ? activeDestObj.label[l]
+        : "";
+    const activeParentDisplayName = activeDestObj ? activeDestObj.label[l] : "";
+    const zoneSelectLabel =
+        l === "en" ? "Zone / Community" : l === "fr" ? "Zone / Communauté" : "Zona / Comunidad";
+    const allZonesLabel =
+        l === "en" ? "All zones" : l === "fr" ? "Toutes les zones" : "Todas las zonas";
+
     return (
         <>
             {/* FILTERS SECTION - Hide if featured */}
             {!featured && (
                 <div className="relative z-20 mt-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-                    <div className="bg-dark-gray p-8 shadow-2xl border-t-4 border-luxury-gold">
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
+                    <div className="bg-dark-gray p-5 sm:p-8 shadow-2xl border-t-4 border-luxury-gold">
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 ${hasSubzones ? "lg:grid-cols-5" : "lg:grid-cols-4"} gap-4 md:gap-5 items-end`}>
                             {/* Location Filter */}
                             <div>
                                 <label htmlFor="properties-location" className="block text-luxury-gold text-xs uppercase tracking-wider mb-2 font-bold">
@@ -331,19 +370,54 @@ function PropertyListingsContent({
                                 </label>
                                 <select
                                     id="properties-location"
+                                    data-catalog-filter-location="true"
                                     value={selectedLocation}
-                                    onChange={(e) => setSelectedLocation(e.target.value)}
+                                    onChange={(e) => handleLocationSelect(e.target.value)}
                                     aria-label="Filtrar por ubicación"
                                     className="w-full bg-black border border-white/10 text-white px-4 py-3 focus:outline-none focus:border-luxury-gold transition-colors"
                                 >
                                     <option value="all">{dict.filters.allLocations}</option>
-                                    {locations.map((loc) => (
-                                        <option key={loc.slug} value={loc.slug}>
-                                            {loc.title}
-                                        </option>
-                                    ))}
+                                    {locations.map((loc) => {
+                                        const cnt = zoneCounts[loc.slug];
+                                        return (
+                                            <option key={loc.slug} value={loc.slug}>
+                                                {loc.title}{typeof cnt === "number" && cnt > 0 ? ` (${cnt})` : ""}
+                                            </option>
+                                        );
+                                    })}
                                 </select>
                             </div>
+
+                            {/* Cascading Subzone / Community Filter */}
+                            {hasSubzones && (
+                                <div data-catalog-filter-subzone-wrap="true">
+                                    <label htmlFor="properties-zone" className="block text-luxury-gold text-xs uppercase tracking-wider mb-2 font-bold">
+                                        {zoneSelectLabel}
+                                    </label>
+                                    <select
+                                        id="properties-zone"
+                                        data-catalog-filter-subzone="true"
+                                        value={selectedZone}
+                                        onChange={(e) => setSelectedZone(e.target.value)}
+                                        aria-label={zoneSelectLabel}
+                                        className="w-full bg-black border border-luxury-gold/50 text-white px-4 py-3 focus:outline-none focus:border-luxury-gold transition-colors"
+                                    >
+                                        <option value="all">{allZonesLabel}</option>
+                                        {groupedSubzones.map((grp) => (
+                                            <optgroup key={grp.groupLabel} label={grp.groupLabel}>
+                                                {grp.zones.map((z) => {
+                                                    const cnt = zoneCounts[z.slug];
+                                                    return (
+                                                        <option key={z.slug} value={z.slug}>
+                                                            {z.label[l]}{typeof cnt === "number" && cnt > 0 ? ` (${cnt})` : ""}
+                                                        </option>
+                                                    );
+                                                })}
+                                            </optgroup>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
 
                             {/* Type Filter */}
                             <div>
@@ -390,8 +464,9 @@ function PropertyListingsContent({
                             </div>
 
                             {/* Search Button */}
-                            <div>
+                            <div className={hasSubzones ? "sm:col-span-2 lg:col-span-1" : ""}>
                                 <button
+                                    type="button"
                                     className="w-full bg-luxury-gold text-black font-bold py-3 uppercase tracking-widest hover:bg-white hover:text-black transition-all duration-300 flex justify-center items-center gap-2"
                                     onClick={() => {
                                         document.getElementById('properties')?.scrollIntoView({ behavior: 'smooth' });
@@ -406,68 +481,136 @@ function PropertyListingsContent({
             )}
 
             {/* PROPERTIES GRID */}
-            <section id={sectionId} className={`bg-primary-black ${featured ? 'py-6 md:py-12' : 'py-8 md:py-16'}`}>
+            <section id={sectionId} className={`bg-primary-black ${featured ? 'py-6 md:py-12' : 'py-8 md:py-14'}`}>
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <ScrollReveal width="100%">
-                        <div className="text-center mb-16">
-                            <span className="text-luxury-gold uppercase tracking-[0.2em] text-sm font-semibold">
-                                {dict.subtitle}
-                            </span>
-                            {isH1 ? (
-                                <h1 className="text-4xl md:text-5xl font-bold text-white mt-3 mb-6 font-serif">
-                                    {sectionTitle || (featured && dict.featuredProperties ? dict.featuredProperties : dict.title)}
-                                </h1>
-                            ) : (
-                                <h2 className="text-4xl md:text-5xl font-bold text-white mt-3 mb-6 font-serif">
-                                    {sectionTitle || (featured && dict.featuredProperties ? dict.featuredProperties : dict.title)}
-                                </h2>
-                            )}
-                            <div className="h-1 w-24 bg-luxury-gold mx-auto"></div>
-                            {!featured && (
-                                <p className="text-neutral-gray mt-6 max-w-2xl mx-auto">
-                                    {lang === 'en' ? `Showing ${filteredProperties.length} properties` : lang === 'fr' ? `Affichage de ${filteredProperties.length} propriétés` : `Mostrando ${filteredProperties.length} propiedades`}
-                                </p>
-                            )}
-                        </div>
-                    </ScrollReveal>
+                    {!hideSectionHeader && (
+                        <ScrollReveal width="100%">
+                            <div className="text-center mb-10 md:mb-12">
+                                <span className="text-luxury-gold uppercase tracking-[0.2em] text-sm font-semibold">
+                                    {dict.subtitle}
+                                </span>
+                                {isH1 ? (
+                                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mt-3 mb-5 font-serif">
+                                        {sectionTitle || (featured && dict.featuredProperties ? dict.featuredProperties : dict.title)}
+                                    </h1>
+                                ) : (
+                                    <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mt-3 mb-5 font-serif">
+                                        {sectionTitle || (featured && dict.featuredProperties ? dict.featuredProperties : dict.title)}
+                                    </h2>
+                                )}
+                                <div className="h-1 w-24 bg-luxury-gold mx-auto"></div>
+                                {!featured && (
+                                    <p className="text-neutral-gray mt-5 max-w-2xl mx-auto text-sm sm:text-base">
+                                        {l === 'en'
+                                            ? `Showing ${filteredProperties.length} ${filteredProperties.length === 1 ? 'property' : 'properties'}${activeZoneDisplayName ? ` in ${activeZoneDisplayName}` : ''}`
+                                            : l === 'fr'
+                                            ? `Affichage de ${filteredProperties.length} ${filteredProperties.length === 1 ? 'propriété' : 'propriétés'}${activeZoneDisplayName ? ` à ${activeZoneDisplayName}` : ''}`
+                                            : `Mostrando ${filteredProperties.length} ${filteredProperties.length === 1 ? 'propiedad' : 'propiedades'}${activeZoneDisplayName ? ` en ${activeZoneDisplayName}` : ''}`}
+                                    </p>
+                                )}
+                            </div>
+                        </ScrollReveal>
+                    )}
 
                     {/* Quick Category Tabs - Hide if featured (includes any custom dynamic locations added in Fase 5 Gestor Web) */}
                     {!featured && (
-                        <div className="flex flex-wrap justify-center gap-4 mb-12">
-                            {[
-                                { id: "all", label: lang === 'en' ? "All" : lang === 'fr' ? "Tous" : "Todos" },
-                                { id: "puntacana", label: "Punta Cana" },
-                                { id: "capcana", label: "Cap Cana" },
-                                { id: "bavaro", label: lang === 'en' ? "Bavaro" : "Bávaro" },
-                                ...(locations || [])
-                                    .filter((l: any) => l && l.is_baseline === false && !["puntacana", "capcana", "bavaro"].includes(l.slug))
-                                    .map((l: any) => ({ id: l.slug, label: l.title })),
-                            ].map((cat) => (
+                        <div className="space-y-4 mb-10">
+                            <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
+                                {[
+                                    { id: "all", label: lang === 'en' ? "All" : lang === 'fr' ? "Tous" : "Todos" },
+                                    { id: "puntacana", label: "Punta Cana" },
+                                    { id: "capcana", label: "Cap Cana" },
+                                    { id: "bavaro", label: lang === 'en' ? "Bavaro" : "Bávaro" },
+                                    { id: "miches", label: "Miches" },
+                                    ...(locations || [])
+                                        .filter((lItem: any) => lItem && lItem.is_baseline === false && !["puntacana", "capcana", "bavaro", "miches"].includes(lItem.slug))
+                                        .map((lItem: any) => ({ id: lItem.slug, label: lItem.title })),
+                                ].map((cat) => (
+                                    <button
+                                        key={cat.id}
+                                        type="button"
+                                        onClick={() => handleLocationSelect(cat.id)}
+                                        className={`px-5 py-2 border text-xs sm:text-sm uppercase tracking-wider font-bold transition-all cursor-pointer ${selectedLocation === cat.id
+                                            ? "border-luxury-gold bg-luxury-gold text-black"
+                                            : "border-white/20 text-gray-300 hover:border-luxury-gold hover:text-luxury-gold"
+                                            }`}
+                                    >
+                                        {cat.label}
+                                    </button>
+                                ))}
                                 <button
-                                    key={cat.id}
-                                    onClick={() => setSelectedLocation(cat.id)}
-                                    className={`px-6 py-2 border text-sm uppercase tracking-wider font-bold transition-all ${selectedLocation === cat.id
-                                        ? "border-luxury-gold bg-luxury-gold text-black"
-                                        : "border-white/20 text-gray-400 hover:border-luxury-gold hover:text-luxury-gold"
-                                        }`}
+                                    type="button"
+                                    onClick={() => setFavoritesOnly((prev) => !prev)}
+                                    aria-pressed={favoritesOnly}
+                                    data-favorites-filter-btn="true"
+                                    className={`px-5 py-2 border text-xs sm:text-sm uppercase tracking-wider font-bold transition-all inline-flex items-center gap-2 cursor-pointer ${
+                                        favoritesOnly
+                                            ? "border-rose-500 bg-rose-600 text-white"
+                                            : "border-white/20 text-gray-300 hover:border-rose-500 hover:text-rose-400"
+                                    }`}
                                 >
-                                    {cat.label}
+                                    <FaHeart aria-hidden="true" className="text-xs" />
+                                    {lang === 'en' ? 'My Favorites' : lang === 'fr' ? 'Mes Favoris' : 'Mis Favoritas'} ({favCount})
                                 </button>
-                            ))}
-                            <button
-                                type="button"
-                                onClick={() => setFavoritesOnly((prev) => !prev)}
-                                aria-pressed={favoritesOnly}
-                                data-favorites-filter-btn="true"
-                                className={`px-5 py-2 border text-sm uppercase tracking-wider font-bold transition-all inline-flex items-center gap-2 cursor-pointer ${
-                                    favoritesOnly
-                                        ? "border-rose-500 bg-rose-600 text-white"
-                                        : "border-white/20 text-gray-300 hover:border-rose-500 hover:text-rose-400"
-                                }`}
-                            >
-                                <FaHeart aria-hidden="true" className="text-xs" />
-                                {lang === 'en' ? 'My Favorites' : lang === 'fr' ? 'Mes Favoris' : 'Mis Favoritas'} ({favCount})
-                            </button>
+                            </div>
+
+                            {/* 1-Click Cascading Subzone Pills (appear immediately when a destination is active on /properties) */}
+                            {!hideSectionHeader && flatSubzones.length > 0 && (
+                                <div
+                                    data-subzone-quick-pills="true"
+                                    className="bg-white/[0.03] border border-luxury-gold/25 rounded-xl p-3.5 sm:p-4 max-w-5xl mx-auto"
+                                >
+                                    <p className="text-[11px] uppercase tracking-[0.18em] text-luxury-gold font-bold text-center mb-2.5">
+                                        {l === "en"
+                                            ? `Direct Zones & Communities in ${activeParentDisplayName || selectedLocation}`
+                                            : l === "fr"
+                                            ? `Zones & Communautés à ${activeParentDisplayName || selectedLocation}`
+                                            : `Zonas y Comunidades en ${activeParentDisplayName || selectedLocation}`}
+                                    </p>
+                                    <div className="flex flex-wrap justify-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedZone("all")}
+                                            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                                                selectedZone === "all"
+                                                    ? "bg-luxury-gold text-black border-luxury-gold"
+                                                    : "bg-black/60 text-gray-300 border-white/15 hover:border-luxury-gold/60 hover:text-white"
+                                            }`}
+                                        >
+                                            {allZonesLabel}
+                                            {typeof zoneCounts[selectedLocation] === "number" && zoneCounts[selectedLocation] > 0
+                                                ? ` (${zoneCounts[selectedLocation]})`
+                                                : ""}
+                                        </button>
+                                        {flatSubzones.map((z) => {
+                                            const cnt = zoneCounts[z.slug] || 0;
+                                            const active = selectedZone === z.slug;
+                                            return (
+                                                <button
+                                                    key={z.slug}
+                                                    type="button"
+                                                    data-subzone-pill={z.slug}
+                                                    onClick={() => setSelectedZone(z.slug)}
+                                                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                                                        active
+                                                            ? "bg-luxury-gold text-black border-luxury-gold shadow-[0_0_14px_rgba(201,174,93,0.35)]"
+                                                            : cnt > 0
+                                                            ? "bg-black/75 text-white border-luxury-gold/35 hover:border-luxury-gold hover:text-luxury-gold"
+                                                            : "bg-black/40 text-gray-400 border-white/10 hover:border-luxury-gold/45 hover:text-gray-200"
+                                                    }`}
+                                                >
+                                                    {z.label[l]}
+                                                    {cnt > 0 && (
+                                                        <span className={`ml-1.5 text-[10px] font-bold ${active ? "text-black/80" : "text-luxury-gold"}`}>
+                                                            ({cnt})
+                                                        </span>
+                                                    )}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -481,17 +624,89 @@ function PropertyListingsContent({
                     {/* Grid */}
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         {filteredProperties.length === 0 ? (
-                            <div className="col-span-full text-center py-20">
-                                <h3 className="text-2xl text-white font-serif">
-                                    {lang === 'en' ? 'No properties found' : lang === 'fr' ? 'Aucune propriété trouvée' : 'No se encontraron propiedades'}
+                            <div className="col-span-full max-w-2xl mx-auto text-center py-12 px-6 bg-zinc-950/90 border border-luxury-gold/30 rounded-2xl shadow-2xl space-y-5">
+                                <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-luxury-gold/15 border border-luxury-gold/40 text-luxury-gold text-xs font-bold uppercase tracking-widest">
+                                    <FaCrown aria-hidden="true" />
+                                    {l === "en"
+                                        ? "Private Off-Market Advisory"
+                                        : l === "fr"
+                                        ? "Conseil Privé Off-Market"
+                                        : "Cartera Privada & Off-Market"}
+                                </div>
+                                <h3 className="text-2xl sm:text-3xl text-white font-serif font-bold">
+                                    {activeZoneDisplayName
+                                        ? l === "en"
+                                            ? `Looking for a property in ${activeZoneDisplayName}?`
+                                            : l === "fr"
+                                            ? `Vous recherchez un bien à ${activeZoneDisplayName} ?`
+                                            : `¿Buscas una propiedad en ${activeZoneDisplayName}?`
+                                        : l === "en"
+                                        ? "No public listings match these filters"
+                                        : l === "fr"
+                                        ? "Aucune annonce publique pour ces critères"
+                                        : "No hay propiedades públicas con estos filtros"}
                                 </h3>
+                                <p className="text-gray-300 text-sm sm:text-base leading-relaxed">
+                                    {activeZoneDisplayName
+                                        ? l === "en"
+                                            ? `While we currently have no public listings displayed in ${activeZoneDisplayName}, our private desk manages confidential off-market estates, direct developer inventory, and custom acquisitions in this exact community.`
+                                            : l === "fr"
+                                            ? `Bien qu'aucune annonce publique ne soit affichée actuellement à ${activeZoneDisplayName}, notre bureau privé gère des propriétés confidentielles hors marché et des acquisitions sur mesure dans ce secteur précis.`
+                                            : `Aunque actualmente no mostramos propiedades públicas en ${activeZoneDisplayName}, nuestra mesa privada gestiona inventario confidencial Off-Market, propiedades directas de propietarios y oportunidades exclusivas en esta zona.`
+                                        : l === "en"
+                                        ? "Try adjusting your filters or contact our private advisory desk for tailored off-market options."
+                                        : l === "fr"
+                                        ? "Ajustez vos filtres ou contactez notre bureau privé pour recevoir nos opportunités hors marché."
+                                        : "Ajusta los filtros o solicita a nuestro equipo opciones privadas a medida."}
+                                </p>
                                 {!featured && (
-                                    <button
-                                        onClick={() => { setSelectedLocation("all"); setSelectedType("all"); setMaxPrice("any"); setFavoritesOnly(false); }}
-                                        className="mt-4 text-luxury-gold hover:underline"
-                                    >
-                                        {lang === 'en' ? 'Reset filters' : lang === 'fr' ? 'Réinitialiser les filtres' : 'Resetear filtros'}
-                                    </button>
+                                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                                        <a
+                                            href={`https://wa.me/18294084322?text=${encodeURIComponent(
+                                                l === "en"
+                                                    ? `Hello Punta Cana Investments, I am looking for luxury properties or off-market options in ${activeZoneDisplayName || "Punta Cana"}.`
+                                                    : l === "fr"
+                                                    ? `Bonjour Punta Cana Investments, je recherche des propriétés ou opportunités off-market à ${activeZoneDisplayName || "Punta Cana"}.`
+                                                    : `Hola Punta Cana Investments, busco propiedades disponibles u opciones privadas Off-Market en ${activeZoneDisplayName || "Punta Cana"}.`
+                                            )}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-2 bg-luxury-gold text-black font-bold text-xs sm:text-sm uppercase tracking-wider px-5 py-3 rounded-full hover:bg-white transition-colors"
+                                        >
+                                            <FaWhatsapp aria-hidden="true" className="text-base" />
+                                            {l === "en"
+                                                ? "Request Private Inventory"
+                                                : l === "fr"
+                                                ? "Consulter le Portefeuille Privé"
+                                                : "Consultar Inventario Privado"}
+                                        </a>
+                                        {selectedZone !== "all" && activeParentDisplayName && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedZone("all")}
+                                                className="inline-flex items-center gap-2 border border-luxury-gold/50 text-luxury-gold hover:bg-luxury-gold hover:text-black font-bold text-xs sm:text-sm uppercase tracking-wider px-5 py-3 rounded-full transition-colors cursor-pointer"
+                                            >
+                                                {l === "en"
+                                                    ? `See all in ${activeParentDisplayName}`
+                                                    : l === "fr"
+                                                    ? `Tout voir à ${activeParentDisplayName}`
+                                                    : `Ver todas en ${activeParentDisplayName}`}
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedLocation("all");
+                                                setSelectedZone("all");
+                                                setSelectedType("all");
+                                                setMaxPrice("any");
+                                                setFavoritesOnly(false);
+                                            }}
+                                            className="text-gray-400 hover:text-white text-xs sm:text-sm underline px-3 py-2 cursor-pointer"
+                                        >
+                                            {lang === 'en' ? 'Reset filters' : lang === 'fr' ? 'Réinitialiser les filtres' : 'Resetear filtros'}
+                                        </button>
+                                    </div>
                                 )}
                             </div>
                         ) : (

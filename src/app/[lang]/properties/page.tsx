@@ -18,38 +18,51 @@ import {
     buildSiteKeywords,
     getOpenGraphLocales,
 } from "@/lib/seoInternational";
+import { buildLocationSeoBundle } from "@/lib/locationTaxonomy";
 
 // Instant real-time reflection in local sandbox mode
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
-    params
+    params,
+    searchParams,
 }: {
     params: Promise<{ lang: 'es' | 'en' | 'fr' }>;
+    searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }): Promise<Metadata> {
     const { lang } = await params;
-    // searchParams removed to ensure static stability during build
+    const sp = searchParams ? await searchParams : {};
+    const zoneSlug = typeof sp?.zone === "string" ? sp.zone.trim().toLowerCase() : "";
+    const locSlug = typeof sp?.location === "string" ? sp.location.trim().toLowerCase() : "";
+    const activeSeoSlug = zoneSlug && zoneSlug !== "all" ? zoneSlug : locSlug && locSlug !== "all" ? locSlug : "";
+    const locBundle = activeSeoSlug ? buildLocationSeoBundle(activeSeoSlug, lang) : null;
 
     await getDictionary(lang);
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.puntacanainvestmentsrd.com';
     const ogLocales = getOpenGraphLocales(lang);
 
-    const title = lang === 'en'
+    const title = locBundle
+        ? locBundle.title
+        : lang === 'en'
         ? "Properties for Sale in Punta Cana | Luxury Villas & Condos"
         : lang === 'fr'
         ? "Propriétés à Vendre à Punta Cana | Villas de Luxe, Cap Cana & Puntacana Resort"
         : "Propiedades en Venta en Punta Cana | Villas y Apartamentos de Lujo";
 
-    const description = lang === 'en'
+    const description = locBundle
+        ? locBundle.description
+        : lang === 'en'
         ? "Explore exclusive luxury villas, beachfront estates, and high-ROI condos in Punta Cana, Cap Cana, Puntacana Resort & Club, Bavaro, and Miches."
         : lang === 'fr'
         ? "Explorez nos villas de luxe, propriétés vue golf ou lac à Cap Cana, Puntacana Resort & Club et Bávaro. Conseil immobilier francophone dédié aux investisseurs du Québec, Canada, France, Martinique, Guadeloupe et Saint-Barthélemy."
         : "Explora villas de lujo, propiedades frente al mar, campos de golf y apartamentos de inversión en Punta Cana, Cap Cana, Puntacana Resort & Club, Bávaro y Miches.";
 
+    const canonicalPath = locBundle ? `/locations/${locBundle.slug}` : "/properties";
+
     return {
         title: title,
         description,
-        keywords: buildSiteKeywords(lang, "properties"),
+        keywords: locBundle ? locBundle.keywords : buildSiteKeywords(lang, "properties"),
         robots: {
             index: true,
             follow: true,
@@ -64,7 +77,7 @@ export async function generateMetadata({
         openGraph: {
             title: `${title} | Punta Cana Investments`,
             description,
-            url: `${baseUrl}/${lang}/properties`,
+            url: `${baseUrl}/${lang}${canonicalPath}`,
             siteName: 'Punta Cana Investments',
             locale: ogLocales.locale,
             alternateLocale: ogLocales.alternateLocale,
@@ -85,8 +98,8 @@ export async function generateMetadata({
             images: [`${baseUrl}/images/og-home-luxury.webp`],
         },
         alternates: {
-            canonical: `${baseUrl}/${lang}/properties`,
-            languages: buildInternationalHreflang(baseUrl, "/properties"),
+            canonical: `${baseUrl}/${lang}${canonicalPath}`,
+            languages: buildInternationalHreflang(baseUrl, canonicalPath),
         }
     };
 }
@@ -113,6 +126,7 @@ export default async function PropertiesPage({
         );
         const statusParam = typeof resolvedSearchParams?.status === 'string' ? resolvedSearchParams.status : undefined;
         const locationParam = typeof resolvedSearchParams?.location === 'string' ? resolvedSearchParams.location : undefined;
+        const zoneParam = typeof resolvedSearchParams?.zone === 'string' ? resolvedSearchParams.zone : undefined;
         const typeParam = typeof resolvedSearchParams?.type === 'string' ? resolvedSearchParams.type : undefined;
         const maxPriceParam = typeof resolvedSearchParams?.maxPrice === 'string' ? resolvedSearchParams.maxPrice : undefined;
         const catalogSectionTitle = lang === "en"
@@ -144,6 +158,7 @@ export default async function PropertiesPage({
                         initialFilters={{
                             status: statusParam,
                             location: locationParam,
+                            zone: zoneParam,
                             type: typeParam,
                             maxPrice: maxPriceParam
                         }}
@@ -297,6 +312,7 @@ export default async function PropertiesPage({
     // Extract parameters for initial filtering
     const statusParam = typeof resolvedSearchParams?.status === 'string' ? resolvedSearchParams.status : undefined;
     const locationParam = typeof resolvedSearchParams?.location === 'string' ? resolvedSearchParams.location : undefined;
+    const zoneParam = typeof resolvedSearchParams?.zone === 'string' ? resolvedSearchParams.zone : undefined;
     const typeParam = typeof resolvedSearchParams?.type === 'string' ? resolvedSearchParams.type : undefined;
     const maxPriceParam = typeof resolvedSearchParams?.maxPrice === 'string' ? resolvedSearchParams.maxPrice : undefined;
 
@@ -325,6 +341,7 @@ export default async function PropertiesPage({
                     initialFilters={{
                         status: statusParam,
                         location: locationParam,
+                        zone: zoneParam,
                         type: typeParam,
                         maxPrice: maxPriceParam
                     }}

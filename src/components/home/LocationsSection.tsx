@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ScrollReveal } from "../ui/ScrollReveal";
+import { getSubzonesForDestination } from "@/lib/locationTaxonomy";
 
 interface LocationsSectionProps {
     dict: {
@@ -46,12 +47,15 @@ export function LocationsSection({ dict, limit, lang = 'es', prioritizeImages = 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {locations.map((loc, idx) => {
                         const isPriority = prioritizeImages && idx < 4;
+                        const l = lang === "en" ? "en" : lang === "fr" ? "fr" : "es";
+                        const subzones = getSubzonesForDestination(loc.slug).slice(0, 4);
+                        const subPreview = subzones.map((z) => z.label[l].replace(/\s*\(.*?\)\s*/g, "")).join(" · ");
                         return (
                             <Link
                                 key={idx}
-                                href={`/${lang}/properties?location=${loc.slug}`}
+                                href={`/${lang}/locations/${loc.slug}`}
                                 aria-label={loc.title}
-                                className="group relative h-64 overflow-hidden cursor-pointer rounded-lg shadow-lg hover:shadow-2xl transition-shadow duration-300 block"
+                                className="group relative h-64 overflow-hidden cursor-pointer rounded-lg shadow-lg hover:shadow-2xl transition-shadow duration-300 block border border-white/10 hover:border-luxury-gold/50"
                             >
                                 <div className="absolute inset-0 z-0">
                                     <Image
@@ -65,13 +69,18 @@ export function LocationsSection({ dict, limit, lang = 'es', prioritizeImages = 
                                         className="object-cover transition-transform duration-700 group-hover:scale-110"
                                     />
                                 </div>
-                            <div className="absolute inset-0 bg-black/50 group-hover:bg-black/70 transition-colors duration-300 z-20"></div>
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/35 group-hover:from-black/90 group-hover:via-black/55 transition-colors duration-300 z-20"></div>
 
-                            <div className="absolute inset-0 flex items-center justify-center z-30">
-                                <h3 className="text-3xl font-bold text-luxury-gold text-center px-4" style={{ textShadow: '0 4px 6px rgba(0,0,0,0.9)' }}>
-                                    {loc.title}
-                                </h3>
-                            </div>
+                                <div className="absolute inset-0 flex flex-col items-center justify-center z-30 px-4">
+                                    <h3 className="text-3xl font-bold text-luxury-gold text-center" style={{ textShadow: '0 4px 6px rgba(0,0,0,0.9)' }}>
+                                        {loc.title}
+                                    </h3>
+                                    {subPreview && (
+                                        <p className="mt-2 text-[11px] sm:text-xs text-gray-200/95 tracking-wide text-center line-clamp-2 max-w-[92%]">
+                                            {subPreview}
+                                        </p>
+                                    )}
+                                </div>
                             </Link>
                         );
                     })}

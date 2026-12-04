@@ -6,6 +6,7 @@ import { Property, properties as localProperties } from "@/data/properties";
 import { BlogPost, blogPosts as localPosts } from "@/data/blog";
 import { fetchLocalSandboxCatalog, mapSandboxBlogPosts } from "@/lib/localSandbox";
 import { buildInternationalHreflang } from "@/lib/seoInternational";
+import { getAllSeoLocationLandingSlugs } from "@/lib/locationTaxonomy";
 
 // In sandbox mode, always regenerate sitemap dynamically so published vs draft updates appear immediately
 export const dynamic = "force-dynamic";
@@ -164,6 +165,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                 lastModified: new Date(),
                 changeFrequency: "weekly",
                 priority: 0.8,
+                alternates: {
+                    languages: alternateLanguages
+                }
+            });
+        });
+    });
+
+    // Destination & Subzone SEO Pages (Puntacana Resort, Corales, Los Lagos, Cap Cana, Bávaro, Miches, etc.)
+    getAllSeoLocationLandingSlugs().forEach(locEntry => {
+        const alternateLanguages = buildInternationalHreflang(baseUrl, `/locations/${locEntry.slug}`);
+        languages.forEach(lang => {
+            sitemapEntries.push({
+                url: `${baseUrl}/${lang}/locations/${locEntry.slug}`,
+                lastModified: new Date(),
+                changeFrequency: 'weekly',
+                priority: locEntry.priority,
                 alternates: {
                     languages: alternateLanguages
                 }

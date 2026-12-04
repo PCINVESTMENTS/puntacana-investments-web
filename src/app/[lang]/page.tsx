@@ -44,6 +44,7 @@ import {
   buildSiteKeywords,
   getOpenGraphLocales,
 } from "@/lib/seoInternational";
+import { computeLocationZoneCounts } from "@/lib/locationTaxonomy";
 
 // Instant real-time reflection in local sandbox mode
 export const dynamic = "force-dynamic";
@@ -454,12 +455,19 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
   }
   const sectionsOrder = rawOrder;
 
+  const homeZoneCounts = computeLocationZoneCounts(properties);
+
   const renderHomeSection = (sectionKey: string) => {
     switch (sectionKey) {
       case "hero_filter_bar":
         return secVis.show_hero_filter_bar !== false ? (
           <div key="hero_filter_bar" data-home-section="hero_filter_bar">
-            <PropertyFilterBar dict={dict.properties} locations={dynamicFilterLocations} lang={lang} />
+            <PropertyFilterBar
+              dict={dict.properties}
+              locations={dynamicFilterLocations}
+              lang={lang}
+              zoneCounts={homeZoneCounts}
+            />
           </div>
         ) : null;
       case "sale_properties":

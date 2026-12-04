@@ -1,9 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FaSearch } from "react-icons/fa";
+import {
+    getGroupedSubzonesForDestination,
+    getSubzoneBySlug,
+} from "@/lib/locationTaxonomy";
 
 interface PropertyFilterBarProps {
     dict: {
@@ -31,37 +35,72 @@ interface PropertyFilterBarProps {
     };
     locations: readonly { title: string; slug: string }[];
     lang: string;
+    zoneCounts?: Record<string, number>;
 }
 
-function PropertyFilterBarContent({ dict, locations, lang }: PropertyFilterBarProps) {
+function PropertyFilterBarContent({ dict, locations, lang, zoneCounts = {} }: PropertyFilterBarProps) {
     const router = useRouter();
     const searchParams = useSearchParams();
+    const l = lang === "en" ? "en" : lang === "fr" ? "fr" : "es";
 
     // Initialize state from URL or defaults
     const [selectedLocation, setSelectedLocation] = useState(searchParams.get("location") || "all");
+    const [selectedZone, setSelectedZone] = useState(searchParams.get("zone") || "all");
     const [selectedType, setSelectedType] = useState(searchParams.get("type") || "all");
     const [maxPrice, setMaxPrice] = useState(searchParams.get("maxPrice") || "any");
 
-    // Sync state if URL changes externally (optional but good for consistency)
+    // Sync state if URL changes externally
     useEffect(() => {
         setSelectedLocation(searchParams.get("location") || "all");
+        setSelectedZone(searchParams.get("zone") || "all");
         setSelectedType(searchParams.get("type") || "all");
         setMaxPrice(searchParams.get("maxPrice") || "any");
     }, [searchParams]);
 
+    const groupedSubzones = useMemo(
+        () => getGroupedSubzonesForDestination(selectedLocation, l),
+        [selectedLocation, l]
+    );
+    const hasSubzones = groupedSubzones.length > 0;
+
+    const handleLocationChange = (nextLocation: string) => {
+        setSelectedLocation(nextLocation);
+        setSelectedZone("all");
+    };
+
     const handleSearch = () => {
         const params = new URLSearchParams();
-
-        // Preserve existing relevant params (like status)
         const currentStatus = searchParams.get("status");
         if (currentStatus) params.set("status", currentStatus);
 
+        const hasExtraFilters =
+            Boolean(currentStatus) || selectedType !== "all" || maxPrice !== "any";
+
+        // When filtering purely by destination or subzone, route to the clean SEO landing URL!
+        if (!hasExtraFilters) {
+            if (selectedZone !== "all" && getSubzoneBySlug(selectedZone)) {
+                router.push(`/${lang}/locations/${selectedZone}`);
+                return;
+            }
+            if (selectedLocation !== "all") {
+                router.push(`/${lang}/locations/${selectedLocation}`);
+                return;
+            }
+        }
+
         if (selectedLocation !== "all") params.set("location", selectedLocation);
+        if (selectedZone !== "all") params.set("zone", selectedZone);
         if (selectedType !== "all") params.set("type", selectedType);
         if (maxPrice !== "any") params.set("maxPrice", maxPrice);
 
-        router.push(`/${lang}/properties?${params.toString()}`);
+        const qs = params.toString();
+        router.push(qs ? `/${lang}/properties?${qs}` : `/${lang}/properties`);
     };
+
+    const zoneLabel =
+        l === "en" ? "Zone / Community" : l === "fr" ? "Zone / Communauté" : "Zona / Comunidad";
+    const allZonesLabel =
+        l === "en" ? "All zones" : l === "fr" ? "Toutes les zones" : "Todas las zonas";
 
     return (
         <div id="properties" className="relative z-30 -mt-6 md:-mt-32 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto mb-12">
@@ -72,30 +111,68 @@ function PropertyFilterBarContent({ dict, locations, lang }: PropertyFilterBarPr
                         href={`/${lang}/properties`}
                         className="w-full bg-black/40 backdrop-blur-sm border border-luxury-gold/50 text-luxury-gold font-bold py-3 uppercase tracking-widest hover:bg-luxury-gold hover:text-black transition-all duration-300 flex justify-center items-center"
                     >
-                        {lang === 'es' ? 'VER PROPIEDADES' : 'VIEW PROPERTIES'}
+                        {l === "en" ? "VIEW PROPERTIES" : l === "fr" ? "VOIR LES PROPRIÉTÉS" : "VER PROPIEDADES"}
                     </Link>
                 </div>
 
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 items-end">
-                    {/* Location Filter */}
+                <div
+                    className={`grid grid-cols-1 sm:grid-cols-2 ${
+                        hasSubzones ? "lg:grid-cols-5" : "lg:grid-cols-4"
+                    } gap-3 md:gap-5 items-end`}
+                >
+                    {/* Location (Destination) Filter */}
                     <div className="col-span-1">
                         <label htmlFor="filter-location" className="block text-luxury-gold text-xs uppercase tracking-wider mb-2 font-bold truncate">
                             {dict.filters.allLocations}
                         </label>
                         <select
                             id="filter-location"
+                            data-home-filter-location="true"
                             value={selectedLocation}
-                            onChange={(e) => setSelectedLocation(e.target.value)}
-                            className="w-full bg-black border border-white/10 text-white text-base px-3 py-3 md:px-4 md:py-3 focus:outline-none focus:border-luxury-gold transition-colors min-h-[48px]"
+                            onChange={(e) => handleLocationChange(e.target.value)}
+                            className="w-full bg-black border border-white/10 text-white text-sm md:text-base px-3 py-3 md:px-4 md:py-3 focus:outline-none focus:border-luxury-gold transition-colors min-h-[48px]"
                         >
                             <option value="all">{dict.filters.allLocations}</option>
-                            {locations.map((loc) => (
-                                <option key={loc.slug} value={loc.slug}>
-                                    {loc.title}
-                                </option>
-                            ))}
+                            {locations.map((loc) => {
+                                const cnt = zoneCounts[loc.slug];
+                                return (
+                                    <option key={loc.slug} value={loc.slug}>
+                                        {loc.title}{typeof cnt === "number" && cnt > 0 ? ` (${cnt})` : ""}
+                                    </option>
+                                );
+                            })}
                         </select>
                     </div>
+
+                    {/* Cascading Subzone / Community Filter (appears dynamically when destination selected) */}
+                    {hasSubzones && (
+                        <div className="col-span-1" data-home-filter-subzone-wrap="true">
+                            <label htmlFor="filter-zone" className="block text-luxury-gold text-xs uppercase tracking-wider mb-2 font-bold truncate">
+                                {zoneLabel}
+                            </label>
+                            <select
+                                id="filter-zone"
+                                data-home-filter-subzone="true"
+                                value={selectedZone}
+                                onChange={(e) => setSelectedZone(e.target.value)}
+                                className="w-full bg-black border border-luxury-gold/50 text-white text-sm md:text-base px-3 py-3 md:px-4 md:py-3 focus:outline-none focus:border-luxury-gold transition-colors min-h-[48px]"
+                            >
+                                <option value="all">{allZonesLabel}</option>
+                                {groupedSubzones.map((grp) => (
+                                    <optgroup key={grp.groupLabel} label={grp.groupLabel}>
+                                        {grp.zones.map((z) => {
+                                            const cnt = zoneCounts[z.slug];
+                                            return (
+                                                <option key={z.slug} value={z.slug}>
+                                                    {z.label[l]}{typeof cnt === "number" && cnt > 0 ? ` (${cnt})` : ""}
+                                                </option>
+                                            );
+                                        })}
+                                    </optgroup>
+                                ))}
+                            </select>
+                        </div>
+                    )}
 
                     {/* Type Filter */}
                     <div className="col-span-1">
@@ -106,7 +183,7 @@ function PropertyFilterBarContent({ dict, locations, lang }: PropertyFilterBarPr
                             id="filter-type"
                             value={selectedType}
                             onChange={(e) => setSelectedType(e.target.value)}
-                            className="w-full bg-black border border-white/10 text-white text-base px-3 py-3 md:px-4 md:py-3 focus:outline-none focus:border-luxury-gold transition-colors min-h-[48px]"
+                            className="w-full bg-black border border-white/10 text-white text-sm md:text-base px-3 py-3 md:px-4 md:py-3 focus:outline-none focus:border-luxury-gold transition-colors min-h-[48px]"
                         >
                             <option value="all">{dict.types.all}</option>
                             <option value="condo">{dict.types.condo}</option>
@@ -127,7 +204,7 @@ function PropertyFilterBarContent({ dict, locations, lang }: PropertyFilterBarPr
                             value={maxPrice}
                             onChange={(e) => setMaxPrice(e.target.value)}
                             aria-label={dict.filters.maxPrice}
-                            className="w-full bg-black border border-white/10 text-white text-base px-3 py-3 md:px-4 md:py-3 focus:outline-none focus:border-luxury-gold transition-colors min-h-[48px]"
+                            className="w-full bg-black border border-white/10 text-white text-sm md:text-base px-3 py-3 md:px-4 md:py-3 focus:outline-none focus:border-luxury-gold transition-colors min-h-[48px]"
                         >
                             <option value="any">{dict.priceRanges.any}</option>
                             <option value="200000">{dict.priceRanges["200k"]}</option>
@@ -138,10 +215,12 @@ function PropertyFilterBarContent({ dict, locations, lang }: PropertyFilterBarPr
                     </div>
 
                     {/* Search Button */}
-                    <div className="col-span-1 lg:col-span-1 md:col-span-2 md:mt-4 lg:mt-0">
+                    <div className={`col-span-1 ${hasSubzones ? "sm:col-span-2 lg:col-span-1" : "sm:col-span-2 lg:col-span-1"}`}>
                         <button
+                            type="button"
+                            data-home-filter-search-btn="true"
                             onClick={handleSearch}
-                            className="w-full bg-luxury-gold text-black font-bold text-base py-3 uppercase tracking-widest hover:bg-white hover:text-black transition-all duration-300 flex justify-center items-center gap-2 h-12 md:h-[50px]"
+                            className="w-full bg-luxury-gold text-black font-bold text-sm md:text-base py-3 uppercase tracking-widest hover:bg-white hover:text-black transition-all duration-300 flex justify-center items-center gap-2 h-12 md:h-[50px]"
                         >
                             <FaSearch aria-hidden="true" /> {dict.filters.search}
                         </button>
@@ -151,8 +230,6 @@ function PropertyFilterBarContent({ dict, locations, lang }: PropertyFilterBarPr
         </div>
     );
 }
-
-import { Suspense } from "react";
 
 export default function PropertyFilterBar(props: PropertyFilterBarProps) {
     return (
