@@ -1072,10 +1072,23 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                     )}
                                     {renderTour && (
                                         <div data-property-tour360-block="true">
-                                            <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider">
-                                                Tour Virtual 360°
-                                            </h2>
-                                            <VideoPlayer url={resolvedTourUrl} title="Virtual Tour" />
+                                            <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+                                                <h2 className="text-2xl font-serif font-bold text-luxury-gold uppercase tracking-wider">
+                                                    {lang === 'en' ? '360° Virtual Tour' : lang === 'fr' ? 'Visite Virtuelle 360°' : 'Tour Virtual 360°'}
+                                                </h2>
+                                                <a
+                                                    href={resolvedTourUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3.5 py-2 rounded-full border border-luxury-gold/40 bg-luxury-gold/10 text-luxury-gold hover:bg-luxury-gold hover:text-black transition-all"
+                                                >
+                                                    {lang === 'en' ? 'Open Full Screen ↗' : lang === 'fr' ? 'Ouvrir en plein écran ↗' : 'Abrir en pantalla completa ↗'}
+                                                </a>
+                                            </div>
+                                            <VideoPlayer
+                                                url={resolvedTourUrl}
+                                                title={lang === 'en' ? '360° Virtual Tour' : lang === 'fr' ? 'Visite Virtuelle 360°' : 'Tour Virtual 360°'}
+                                            />
                                         </div>
                                     )}
                                 </div>
