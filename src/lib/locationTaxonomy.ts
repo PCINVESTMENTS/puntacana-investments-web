@@ -1569,6 +1569,7 @@ function buildPropertySearchCorpus(p: Property): {
     p.titleEn,
     p.titleFr,
     slugStr,
+    (p as any)?.specs?.subzone_slug,
   ];
   return {
     locKey,
@@ -1579,6 +1580,10 @@ function buildPropertySearchCorpus(p: Property): {
 export function matchesSubzone(p: Property, zoneSlug: string): boolean {
   const zone = getSubzoneBySlug(zoneSlug);
   if (!zone) return true;
+  const explicitSubzone = String((p as any)?.specs?.subzone_slug || "").trim().toLowerCase();
+  if (explicitSubzone && explicitSubzone === zone.slug) {
+    return true;
+  }
   const { locKey, corpus } = buildPropertySearchCorpus(p);
 
   if (zone.excludeMatchers && zone.excludeMatchers.some((ex) => corpus.includes(norm(ex)))) {
