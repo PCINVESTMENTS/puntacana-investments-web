@@ -181,7 +181,7 @@ export default async function FlyAndBuyPage({ params }: { params: Promise<{ lang
                     src="/images/fly-and-buy/premium.jpg" // Using Premium image as main hero or a general one
                     alt="Fly & Buy Punta Cana"
                     fill
-                    sizes="(max-width: 768px) 640px, 100vw"
+                    sizes="(max-width: 768px) 360px, 100vw"
                     quality={55}
                     className="object-cover opacity-60"
                     priority

@@ -90,7 +90,7 @@ export default function HeroCarousel({ featuredImages, altText, showSlideBadge =
                                     alt={slideAlt}
                                     fill
                                     loading={isPriority ? "eager" : "lazy"}
-                                    sizes="(max-width: 768px) 640px, 100vw"
+                                    sizes="(max-width: 768px) 360px, 100vw"
                                     className="object-cover"
                                     quality={50}
                                 />
@@ -100,7 +100,7 @@ export default function HeroCarousel({ featuredImages, altText, showSlideBadge =
                                     alt={slideAlt}
                                     fill
                                     loading={isPriority ? "eager" : "lazy"}
-                                    sizes="(max-width: 768px) 640px, 100vw"
+                                    sizes="(max-width: 768px) 360px, 100vw"
                                     className="object-cover"
                                     quality={50}
                                 />

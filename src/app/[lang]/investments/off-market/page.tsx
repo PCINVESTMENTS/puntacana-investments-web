@@ -168,7 +168,7 @@ export default async function OffMarketPage({
                         quality={55} 
                         alt="Portafolio Privado Punta Cana Investments" 
                         fill
-                        sizes="(max-width: 768px) 640px, 100vw"
+                        sizes="(max-width: 768px) 360px, 100vw"
                         priority
                         fetchPriority="high"
                         className="object-cover object-center"

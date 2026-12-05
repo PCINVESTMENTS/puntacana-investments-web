@@ -286,7 +286,7 @@ export default async function MonitoreoInversionPage({ params }: { params: Promi
                         src="/images/monitoring-hero.webp"
                         alt={t.heroTitle}
                         fill
-                        sizes="(max-width: 768px) 640px, 100vw"
+                        sizes="(max-width: 768px) 360px, 100vw"
                         quality={55}
                         priority
                         fetchPriority="high"

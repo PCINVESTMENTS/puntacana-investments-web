@@ -394,7 +394,7 @@ export default async function FuturosProyectosPage({ params }: { params: Promise
                 : "Vista aérea nocturna iluminada de Miches Eco-Resort 2027 — El Futuro de la Vida Ecológica en el Caribe"
             }
             fill
-            sizes="(max-width: 768px) 640px, 100vw"
+            sizes="(max-width: 768px) 360px, 100vw"
             quality={55}
             className="object-cover object-center"
             priority

@@ -82,7 +82,7 @@ export default async function ContactPage({
                     priority
                     fetchPriority="high"
                     quality={55}
-                    sizes="(max-width: 768px) 640px, 100vw"
+                    sizes="(max-width: 768px) 360px, 100vw"
                     className="object-cover object-center brightness-[0.4] z-0"
                 />
                 <div className="relative z-10 text-center px-4 max-w-4xl mx-auto mt-20">
