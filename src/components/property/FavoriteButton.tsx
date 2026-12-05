@@ -43,7 +43,6 @@ export default function FavoriteButton({ property, lang, variant = "card" }: Fav
         type="button"
         onClick={handleClick}
         aria-pressed={active}
-        aria-label={active ? labelRemove : labelAdd}
         data-favorite-detail-toggle={slug}
         data-favorite-active={active ? "true" : "false"}
         className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-lg ${

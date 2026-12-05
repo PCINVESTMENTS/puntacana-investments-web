@@ -138,7 +138,6 @@ export default function VideoPlayer({
                         setLoaded(true);
                         onActivate?.();
                     }}
-                    aria-label={ctaText}
                     data-activate-embed-btn="true"
                     className="absolute inset-0 w-full h-full flex flex-col items-center justify-center gap-4 px-6 text-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-luxury-gold"
                 >

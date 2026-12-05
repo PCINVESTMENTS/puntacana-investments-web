@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, useEffect, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -44,6 +43,7 @@ const ContactForm = dynamic(() => import("@/components/contact/ContactForm"), {
 interface PropertyTypologyDetailClientProps {
   property: any;
   typologies: PropertyTypology[];
+  initialModelId?: string;
   lang: string;
   translatedTitle: string;
   customHeroAlt: string;
@@ -77,6 +77,7 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
   const {
     property,
     typologies,
+    initialModelId = "",
     lang,
     translatedTitle,
     customHeroAlt,
@@ -106,18 +107,23 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
     shareNode,
   } = props;
 
-  const searchParams = useSearchParams();
-  const initialParam = searchParams.get("modelo") || searchParams.get("model") || "";
   const initialModel =
-    typologies.find((t) => t.id === initialParam) || typologies[0];
+    (initialModelId && typologies.find((t) => t.id === initialModelId)) || typologies[0];
   const [activeId, setActiveId] = useState<string>(initialModel.id);
   const [tourActivated, setTourActivated] = useState<boolean>(false);
 
   useEffect(() => {
-    if (initialParam && typologies.some((t) => t.id === initialParam)) {
-      setActiveId(initialParam);
+    if (typeof window === "undefined") return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qp = params.get("modelo") || params.get("model") || "";
+      if (qp && typologies.some((t) => t.id === qp)) {
+        setActiveId(qp);
+      }
+    } catch {
+      // ignore
     }
-  }, [initialParam, typologies]);
+  }, [typologies]);
 
   const active = typologies.find((t) => t.id === activeId) || typologies[0];
   const activeName = getTypologyLocalizedName(active, lang);
@@ -311,7 +317,7 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
             // @ts-ignore
             fetchPriority="high"
             sizes="100vw"
-            quality={75}
+            quality={65}
             className="object-cover transition-opacity duration-500"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-black/60" />
@@ -865,9 +871,5 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
 }
 
 export default function PropertyTypologyDetailClient(props: PropertyTypologyDetailClientProps) {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-primary-black" />}>
-      <PropertyTypologyDetailInner {...props} />
-    </Suspense>
-  );
+  return <PropertyTypologyDetailInner {...props} />;
 }

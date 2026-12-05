@@ -744,8 +744,18 @@ function generateJsonLd(
 // Instant real-time reflection when editing properties in local sandbox mode
 export const dynamic = "force-dynamic";
 
-export default async function PropertyPage({ params }: { params: Promise<{ lang: string, slug: string }> }) {
-    const { lang, slug } = await params;
+export default async function PropertyPage({
+    params,
+    searchParams,
+}: {
+    params: Promise<{ lang: string; slug: string }>;
+    searchParams?: Promise<{ modelo?: string; model?: string }>;
+}) {
+    const [{ lang, slug }, sp] = await Promise.all([
+        params,
+        searchParams ? searchParams : Promise.resolve({} as { modelo?: string; model?: string }),
+    ]);
+    const initialModelId = String(sp?.modelo || sp?.model || "").trim();
     const sandboxEnabled = isLocalSandboxEnabled();
 
     const [dict, initialSeoPayload, officialWa, resolvedProperty] = await Promise.all([
@@ -855,6 +865,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                     <ReactMarkdown
                         components={{
                             p: ({ node, ...props }) => <p className="mb-4" {...props} />,
+                            h1: ({ node, ...props }) => <h2 className="text-2xl md:text-3xl font-serif font-bold bg-gradient-to-r from-luxury-gold via-yellow-200 to-luxury-gold bg-clip-text text-transparent mt-8 mb-4" {...props} />,
                             h2: ({ node, ...props }) => <h2 className="text-2xl md:text-3xl font-serif font-bold bg-gradient-to-r from-luxury-gold via-yellow-200 to-luxury-gold bg-clip-text text-transparent mt-8 mb-4" {...props} />,
                             h3: ({ node, ...props }) => <h3 className="text-xl md:text-2xl font-serif font-bold bg-gradient-to-r from-luxury-gold via-yellow-200 to-luxury-gold bg-clip-text text-transparent mt-6 mb-3" {...props} />,
                             h4: ({ node, ...props }) => <h4 className="text-lg md:text-xl font-serif font-bold bg-gradient-to-r from-luxury-gold via-yellow-200 to-luxury-gold bg-clip-text text-transparent mt-4 mb-2" {...props} />,
@@ -916,6 +927,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                     <PropertyTypologyDetailClient
                     property={property}
                     typologies={pageTypologies}
+                    initialModelId={initialModelId}
                     lang={lang}
                     translatedTitle={translatedTitle}
                     customHeroAlt={customHeroAlt}
@@ -977,8 +989,8 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                         priority
                         // @ts-ignore
                         fetchPriority="high"
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 100vw, 100vw"
-                        quality={75}
+                        sizes="100vw"
+                        quality={65}
                         className="object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-black/60"></div>
