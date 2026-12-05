@@ -53,7 +53,7 @@ export default async function SellWithUsPage({
   const isFr = lang === "fr";
 
   return (
-    <main className="min-h-screen bg-black text-white flex flex-col">
+    <div className="min-h-screen bg-black text-white flex flex-col">
       <Navbar
         dict={dict.nav}
         lang={lang}
@@ -61,7 +61,7 @@ export default async function SellWithUsPage({
         variant="solid"
       />
 
-      <section className="pt-28 lg:pt-36 pb-16 flex-1">
+      <main className="pt-28 lg:pt-36 pb-16 flex-1">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="text-center space-y-4">
             <span className="inline-block text-[11px] font-bold tracking-[0.25em] uppercase text-[#E5D08F] border border-[#E5D08F]/35 bg-[#E5D08F]/10 px-4 py-1.5">
@@ -93,9 +93,9 @@ export default async function SellWithUsPage({
             initialPropertyTypes={meta?.property_types}
           />
         </div>
-      </section>
+      </main>
 
-      <Footer dict={dict} lang={lang} />
-    </main>
+      <Footer dict={{ footer: dict.footer }} lang={lang} />
+    </div>
   );
 }

@@ -42,10 +42,10 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: "es
 }
 
 import { getDictionary } from '@/dictionaries/get-dictionary';
+import Image from 'next/image';
 import ContactForm from '@/components/contact/ContactForm';
 import Navbar from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
-import Hero from '@/components/home/Hero';
 import { FaPhone, FaEnvelope, FaMapMarkerAlt, FaWhatsapp, FaInstagram, FaLinkedin } from 'react-icons/fa';
 import { fetchOfficialWhatsAppContact } from '@/lib/officialWhatsApp';
 
@@ -64,18 +64,26 @@ export default async function ContactPage({
     ]);
 
     return (
-        <main className="min-h-screen bg-primary-black">
+        <div className="min-h-screen bg-primary-black">
             <Navbar
                 dict={dict.nav}
                 lang={lang}
-                servicesList={dict.sections.services.items}
+                servicesList={dict.sections.services.items.map((s: any) => ({ title: s.title, slug: s.slug }))}
                 propertyTypes={dict.properties.types}
             />
 
+            <main>
             {/* Short Hero for Context - Reusing generic style but simpler */}
             <section className="relative h-[40vh] min-h-[400px] flex items-center justify-center overflow-hidden">
-                <div
-                    className="absolute inset-0 z-0 bg-cover bg-center bg-[url('/images/og-home-luxury.webp')] brightness-[0.4]"
+                <Image
+                    src="/images/og-home-luxury.webp"
+                    alt=""
+                    fill
+                    priority
+                    fetchPriority="high"
+                    quality={55}
+                    sizes="(max-width: 768px) 640px, 100vw"
+                    className="object-cover object-center brightness-[0.4] z-0"
                 />
                 <div className="relative z-10 text-center px-4 max-w-4xl mx-auto mt-20">
                     <h1 className="text-5xl md:text-6xl font-playfair text-white mb-6">
@@ -185,8 +193,9 @@ export default async function ContactPage({
 
                 </div>
             </div>
+            </main>
 
-            <Footer dict={dict} lang={lang} />
-        </main>
+            <Footer dict={{ footer: dict.footer }} lang={lang} />
+        </div>
     );
 }

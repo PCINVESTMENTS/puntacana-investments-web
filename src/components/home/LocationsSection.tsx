@@ -71,11 +71,17 @@ export function LocationsSection({ dict, limit, lang = 'es', prioritizeImages = 
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/35 group-hover:from-black/90 group-hover:via-black/55 transition-colors duration-300 z-20"></div>
 
                                 <div className="absolute inset-0 flex flex-col items-center justify-center z-30 px-4">
-                                    <h3 className="text-3xl font-bold text-luxury-gold text-center" style={{ textShadow: '0 4px 6px rgba(0,0,0,0.9)' }}>
-                                        {loc.title}
-                                    </h3>
+                                    {isH1 ? (
+                                        <h2 className="text-3xl font-bold text-luxury-gold text-center" style={{ textShadow: '0 4px 6px rgba(0,0,0,0.9)' }}>
+                                            {loc.title}
+                                        </h2>
+                                    ) : (
+                                        <h3 className="text-3xl font-bold text-luxury-gold text-center" style={{ textShadow: '0 4px 6px rgba(0,0,0,0.9)' }}>
+                                            {loc.title}
+                                        </h3>
+                                    )}
                                     {subPreview && (
-                                        <p className="mt-2 text-[11px] sm:text-xs text-gray-200/95 tracking-wide text-center line-clamp-2 max-w-[92%]">
+                                        <p className="mt-2 text-xs text-gray-200/95 tracking-wide text-center line-clamp-2 max-w-[92%]">
                                             {subPreview}
                                         </p>
                                     )}

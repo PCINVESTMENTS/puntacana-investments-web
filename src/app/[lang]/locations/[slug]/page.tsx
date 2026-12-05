@@ -387,6 +387,13 @@ export default async function LocationDetailPage({
       </section>
 
       {/* Interactive Cascading Catalog pre-filtered to this destination / subzone */}
+      <h2 className="sr-only">
+        {l === "en"
+          ? `Available Properties in ${bundle.name}`
+          : l === "fr"
+          ? `Propriétés Disponibles à ${bundle.name}`
+          : `Propiedades Disponibles en ${bundle.name}`}
+      </h2>
       <PropertyListings
         hideSectionHeader={true}
         dict={dict.properties}

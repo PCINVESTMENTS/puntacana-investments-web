@@ -165,10 +165,10 @@ export default async function OffMarketPage({
                     <Image 
                         src={omHeroImg}
                         unoptimized={omHeroImg.startsWith("http://127.0.0.1:8110")}
-                        quality={65} 
+                        quality={55} 
                         alt="Portafolio Privado Punta Cana Investments" 
                         fill
-                        sizes="100vw"
+                        sizes="(max-width: 768px) 640px, 100vw"
                         priority
                         fetchPriority="high"
                         className="object-cover object-center"

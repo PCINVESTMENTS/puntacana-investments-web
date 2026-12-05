@@ -1,5 +1,3 @@
-"use client";
-
 import { FaGem, FaHandshake, FaChartLine, FaLinkedin } from "react-icons/fa";
 import { ScrollReveal } from "../ui/ScrollReveal";
 import Image from "next/image";
@@ -29,7 +27,9 @@ interface AboutSectionProps {
 
 export function AboutSection({ dict }: AboutSectionProps) {
     const ceoName = dict.ceoName || "Ulises Ubiera";
-    const ceoImage = dict.ceoImage || "/images/ceo-final.jpg";
+    const rawCeoImage = dict.ceoImage || "/images/ceo-final.jpg";
+    const isDefaultCeo = rawCeoImage === "/images/ceo-final.jpg";
+    const ceoImage = isDefaultCeo ? "/images/ceo-final-opt.webp" : rawCeoImage;
     const ceoLinkedin = dict.ceoLinkedin || "https://www.linkedin.com/in/ulises-ubiera-b442b685";
     const showMission = dict.show_mission !== false;
     const showVision = dict.show_vision !== false;
@@ -55,7 +55,7 @@ export function AboutSection({ dict }: AboutSectionProps) {
                                     src={ceoImage}
                                     alt={`${ceoName} - Punta Cana Investments`}
                                     fill
-                                    unoptimized={ceoImage.startsWith("http://127.0.0.1")}
+                                    unoptimized={isDefaultCeo || ceoImage.startsWith("http://127.0.0.1")}
                                     quality={55}
                                     sizes="(max-width: 768px) 360px, (max-width: 1024px) 50vw, 480px"
                                     priority

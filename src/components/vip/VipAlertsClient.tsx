@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { FaBell, FaCheckCircle, FaFilePdf, FaPauseCircle, FaPlayCircle, FaWhatsapp } from "react-icons/fa";
 import { useOfficialWhatsApp } from "@/components/layout/SiteConfigContext";
 
@@ -43,12 +42,36 @@ const PROFILE_OPTIONS = [
 
 const LOCATION_OPTIONS = ["Punta Cana", "Cap Cana", "Bávaro", "Vista Cana", "Miches"];
 
-export default function VipAlertsClient({ lang }: { lang: string }) {
-  const lg = lang === "en" || lang === "fr" ? lang : "es";
-  const sp = useSearchParams();
-  const officialWa = useOfficialWhatsApp();
+interface VipAlertsInitialQuery {
+  token?: string;
+  email?: string;
+  action?: string;
+  name?: string;
+  phone?: string;
+  source?: string;
+  profile?: string;
+  ptype?: string;
+  listing?: string;
+  stage?: string;
+  loc?: string;
+  prop?: string;
+}
 
-  const [loading, setLoading] = useState(true);
+export default function VipAlertsClient({
+  lang,
+  initialQuery = {},
+}: {
+  lang: string;
+  initialQuery?: VipAlertsInitialQuery;
+}) {
+  const lg = lang === "en" || lang === "fr" ? lang : "es";
+  const officialWa = useOfficialWhatsApp();
+  const qTokenInit = (initialQuery.token || "").trim();
+  const qEmailInit = (initialQuery.email || "").trim();
+  const qActionInit = (initialQuery.action || "").trim().toLowerCase();
+  const needsAsyncInit = Boolean(qTokenInit || (qEmailInit && (qActionInit === "subscribe" || !qActionInit)));
+
+  const [loading, setLoading] = useState(needsAsyncInit);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
@@ -152,11 +175,12 @@ export default function VipAlertsClient({ lang }: { lang: string }) {
   }
 
   useEffect(() => {
+    if (!needsAsyncInit) return;
     let cancelled = false;
     async function init() {
-      const qToken = (sp.get("token") || "").trim();
-      const qEmail = (sp.get("email") || "").trim();
-      const qAction = (sp.get("action") || "").trim().toLowerCase();
+      const qToken = qTokenInit;
+      const qEmail = qEmailInit;
+      const qAction = qActionInit;
 
       if (qToken) {
         try {
@@ -184,16 +208,16 @@ export default function VipAlertsClient({ lang }: { lang: string }) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               email: qEmail,
-              name: sp.get("name") || "",
-              phone: sp.get("phone") || "",
+              name: initialQuery.name || "",
+              phone: initialQuery.phone || "",
               lang: lg,
-              source: sp.get("source") || "brochure_vip",
-              profile: sp.get("profile") || "all",
-              ptype: sp.get("ptype") || "",
-              listing: sp.get("listing") || "all",
-              stage: sp.get("stage") || "",
-              loc: sp.get("loc") || "",
-              prop: sp.get("prop") || "",
+              source: initialQuery.source || "brochure_vip",
+              profile: initialQuery.profile || "all",
+              ptype: initialQuery.ptype || "",
+              listing: initialQuery.listing || "all",
+              stage: initialQuery.stage || "",
+              loc: initialQuery.loc || "",
+              prop: initialQuery.prop || "",
             }),
           });
           const data = await res.json().catch(() => ({}));

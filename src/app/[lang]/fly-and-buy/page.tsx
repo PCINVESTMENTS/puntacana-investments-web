@@ -181,13 +181,15 @@ export default async function FlyAndBuyPage({ params }: { params: Promise<{ lang
                     src="/images/fly-and-buy/premium.jpg" // Using Premium image as main hero or a general one
                     alt="Fly & Buy Punta Cana"
                     fill
+                    sizes="(max-width: 768px) 640px, 100vw"
+                    quality={55}
                     className="object-cover opacity-60"
                     priority
                     fetchPriority="high"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-primary-black via-primary-black/50 to-transparent"></div>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-                    <ScrollReveal>
+                    <ScrollReveal priority={true}>
                         <span className="text-luxury-gold uppercase tracking-[0.2em] font-bold text-sm md:text-base mb-4 block">
                             {heroBadge}
                         </span>

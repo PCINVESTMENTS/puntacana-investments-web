@@ -3,7 +3,6 @@
 import { useActionState, useRef, useEffect, useState, startTransition } from 'react';
 import { submitMonitoringForm } from '@/app/actions/monitoring';
 import { FormAntispamFields } from '@/components/forms/FormAntispamFields';
-import { motion } from 'framer-motion';
 import { FaPaperPlane, FaSpinner, FaCheckCircle } from 'react-icons/fa';
 
 interface MonitoringFormProps {
@@ -112,13 +111,11 @@ export default function MonitoringForm({ t, lang = 'es' }: MonitoringFormProps) 
             : '¡Solicitud Recibida!';
 
         return (
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
+            <div
                 data-monitoring-confirmation="true"
                 data-monitoring-ref={state.reference_code || ''}
                 data-monitoring-deduplicated={state.deduplicated ? 'true' : 'false'}
-                className="bg-zinc-900 border border-luxury-gold/30 p-8 md:p-12 text-center shadow-2xl relative"
+                className="bg-zinc-900 border border-luxury-gold/30 p-8 md:p-12 text-center shadow-2xl relative transition-opacity duration-300"
             >
                 <div className="absolute top-0 left-0 right-0 h-1 bg-luxury-gold"></div>
                 <div className="flex justify-center mb-4 text-luxury-gold">
@@ -171,7 +168,7 @@ export default function MonitoringForm({ t, lang = 'es' }: MonitoringFormProps) 
                 >
                     {lang === 'fr' ? 'Nouvelle demande' : lang === 'en' ? 'New request' : 'Registrar otra solicitud'}
                 </button>
-            </motion.div>
+            </div>
         );
     }
 

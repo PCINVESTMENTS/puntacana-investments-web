@@ -447,6 +447,8 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
 
   const homeZoneCounts = computeLocationZoneCounts(properties);
 
+  const cvStyle = { contentVisibility: "auto", containIntrinsicSize: "auto 650px" } as const;
+
   const renderHomeSection = (sectionKey: string) => {
     switch (sectionKey) {
       case "hero_filter_bar":
@@ -462,7 +464,7 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
         ) : null;
       case "sale_properties":
         return secVis.show_sale_properties !== false ? (
-          <div key="sale_properties" data-home-section="sale_properties">
+          <div key="sale_properties" data-home-section="sale_properties" style={cvStyle}>
             <PropertyListings
               dict={dict.properties}
               lang={lang}
@@ -481,7 +483,7 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
         ) : null;
       case "rent_properties":
         return secVis.show_rent_properties !== false ? (
-          <div key="rent_properties" data-home-section="rent_properties">
+          <div key="rent_properties" data-home-section="rent_properties" style={cvStyle}>
             <PropertyListings
               dict={dict.properties}
               lang={lang}
@@ -500,7 +502,7 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
         ) : null;
       case "locations":
         return secVis.show_locations !== false ? (
-          <div key="locations" data-home-section="locations">
+          <div key="locations" data-home-section="locations" style={cvStyle}>
             <LocationsSection
               dict={effectiveLocationsDict}
               limit={locationsHomepageLimit > 0 ? locationsHomepageLimit : undefined}
@@ -511,7 +513,7 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
         ) : null;
       case "featured_properties":
         return secVis.show_featured_properties !== false ? (
-          <div key="featured_properties" data-home-section="featured_properties">
+          <div key="featured_properties" data-home-section="featured_properties" style={cvStyle}>
             <PropertyListings
               dict={dict.properties}
               lang={lang}
@@ -529,7 +531,7 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
         ) : null;
       case "suggested_properties":
         return secVis.show_suggested_properties === true && suggestedProperties.length > 0 ? (
-          <div key="suggested_properties" data-home-section="suggested_properties">
+          <div key="suggested_properties" data-home-section="suggested_properties" style={cvStyle}>
             <PropertyListings
               dict={dict.properties}
               lang={lang}
@@ -546,49 +548,49 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
         ) : null;
       case "future_projects":
         return secVis.show_future_projects !== false ? (
-          <div key="future_projects" data-home-section="future_projects">
+          <div key="future_projects" data-home-section="future_projects" style={cvStyle}>
             <FutureProjectsSection lang={lang} featuredOverride={phase7Data?.future_projects?.featured || null} />
           </div>
         ) : null;
       case "investments":
         return secVis.show_investments !== false ? (
-          <div key="investments" data-home-section="investments">
+          <div key="investments" data-home-section="investments" style={cvStyle}>
             <InvestmentsSection dict={dict.sections.investments} lang={lang} />
           </div>
         ) : null;
       case "fly_and_buy":
         return secVis.show_fly_and_buy !== false ? (
-          <div key="fly_and_buy" data-home-section="fly_and_buy">
+          <div key="fly_and_buy" data-home-section="fly_and_buy" style={cvStyle}>
             <FlyAndBuySection dict={effectiveFlyAndBuyDict} lang={lang} programsOverride={effectiveFlyAndBuyPrograms} />
           </div>
         ) : null;
       case "off_market":
         return secVis.show_off_market !== false ? (
-          <div key="off_market" data-home-section="off_market">
+          <div key="off_market" data-home-section="off_market" style={cvStyle}>
             <OffMarketClub lang={lang} />
           </div>
         ) : null;
       case "sell_with_us":
         return (secVis as any).show_sell_with_us !== false ? (
-          <div key="sell_with_us" data-home-section="sell_with_us">
+          <div key="sell_with_us" data-home-section="sell_with_us" style={cvStyle}>
             <SellWithUsSection lang={lang} />
           </div>
         ) : null;
       case "blog":
         return secVis.show_blog !== false ? (
-          <div key="blog" data-home-section="blog">
+          <div key="blog" data-home-section="blog" style={cvStyle}>
             <BlogSection dict={dict.sections.blog} lang={lang} initialPosts={strippedPosts} />
           </div>
         ) : null;
       case "services":
         return secVis.show_services !== false ? (
-          <div key="services" data-home-section="services">
+          <div key="services" data-home-section="services" style={cvStyle}>
             <ServicesSection dict={effectiveServicesDict} lang={lang} limit={effectiveServicesLimit} />
           </div>
         ) : null;
       case "testimonials":
         return secVis.show_testimonials !== false ? (
-          <div key="testimonials" data-home-section="testimonials">
+          <div key="testimonials" data-home-section="testimonials" style={cvStyle}>
             <TestimonialsSection dict={effectiveTestimonialsDict} />
           </div>
         ) : null;
@@ -600,7 +602,7 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
         ) : null;
       case "contact":
         return secVis.show_contact !== false ? (
-          <div key="contact" data-home-section="contact">
+          <div key="contact" data-home-section="contact" style={cvStyle}>
             <ContactSection dict={dict.contact} lang={lang} />
           </div>
         ) : null;

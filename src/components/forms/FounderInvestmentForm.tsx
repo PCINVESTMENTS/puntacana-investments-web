@@ -13,7 +13,6 @@ import {
     FaCrown,
     FaShieldAlt,
 } from 'react-icons/fa';
-import { motion } from 'framer-motion';
 
 interface FounderInvestmentFormProps {
     dict: Record<string, any>;
@@ -338,13 +337,11 @@ export default function FounderInvestmentForm({ lang }: FounderInvestmentFormPro
 
     if (state.success) {
         return (
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
+            <div
                 data-founder-confirmation="true"
                 data-founder-deduplicated={state.deduplicated ? 'true' : 'false'}
                 data-founder-sequence={state.sequence_number || ''}
-                className="bg-zinc-900 border border-luxury-gold/40 p-8 md:p-10 rounded-2xl text-center shadow-2xl"
+                className="bg-zinc-900 border border-luxury-gold/40 p-8 md:p-10 rounded-2xl text-center shadow-2xl transition-opacity duration-300"
             >
                 <div className="flex justify-center mb-4 text-luxury-gold">
                     <FaCheckCircle aria-hidden="true" size={52} />
@@ -372,7 +369,7 @@ export default function FounderInvestmentForm({ lang }: FounderInvestmentFormPro
                 >
                     {c.back}
                 </button>
-            </motion.div>
+            </div>
         );
     }
 

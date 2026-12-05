@@ -310,9 +310,9 @@ export default function SellWithUsForm({
 
       {/* 1. Datos de contacto */}
       <div className="space-y-4">
-        <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#E5D08F] border-b border-white/10 pb-2">
+        <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#E5D08F] border-b border-white/10 pb-2">
           1. {isEn ? "Owner / Contact Details" : isFr ? "Coordonnées du Propriétaire" : "Datos del Propietario o Contacto"}
-        </h3>
+        </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs uppercase tracking-wider text-gray-400 mb-1.5">
@@ -329,11 +329,13 @@ export default function SellWithUsForm({
             />
           </div>
           <div>
-            <label className="block text-xs uppercase tracking-wider text-gray-400 mb-1.5">
+            <label htmlFor="sell-owner-role" className="block text-xs uppercase tracking-wider text-gray-400 mb-1.5">
               {isEn ? "Role *" : isFr ? "Qualité *" : "Calidad *"}
             </label>
             <select
+              id="sell-owner-role"
               name="owner_role"
+              aria-label={isEn ? "Role" : isFr ? "Qualité" : "Calidad"}
               value={ownerRole}
               onChange={(e) => setOwnerRole(e.target.value)}
               className="w-full px-4 py-3 bg-black border border-white/15 focus:border-[#E5D08F] text-white text-sm outline-none"
@@ -376,18 +378,20 @@ export default function SellWithUsForm({
 
       {/* 2. Datos básicos del inmueble */}
       <div className="space-y-4">
-        <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#E5D08F] border-b border-white/10 pb-2 flex items-center gap-2">
-          <FaBuilding className="w-3.5 h-3.5" />
+        <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#E5D08F] border-b border-white/10 pb-2 flex items-center gap-2">
+          <FaBuilding aria-hidden="true" className="w-3.5 h-3.5" />
           2. {isEn ? "Property Summary & Destination" : isFr ? "Résumé du Bien & Destination" : "Resumen de la Propiedad y Destino"}
-        </h3>
+        </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs uppercase tracking-wider text-gray-400 mb-1.5">
+            <label htmlFor="sell-operation-type" className="block text-xs uppercase tracking-wider text-gray-400 mb-1.5">
               {isEn ? "Operation *" : isFr ? "Opération *" : "Operación *"}
             </label>
             <select
+              id="sell-operation-type"
               name="operation_type"
+              aria-label={isEn ? "Operation" : isFr ? "Opération" : "Operación"}
               value={operationType}
               onChange={(e) => setOperationType(e.target.value)}
               className="w-full px-4 py-3 bg-black border border-white/15 focus:border-[#E5D08F] text-white text-sm outline-none"
@@ -399,11 +403,13 @@ export default function SellWithUsForm({
           </div>
 
           <div>
-            <label className="block text-xs uppercase tracking-wider text-gray-400 mb-1.5">
+            <label htmlFor="sell-property-type" className="block text-xs uppercase tracking-wider text-gray-400 mb-1.5">
               {isEn ? "Property Type *" : isFr ? "Typologie *" : "Tipo de Propiedad *"}
             </label>
             <select
+              id="sell-property-type"
               name="property_type"
+              aria-label={isEn ? "Property Type" : isFr ? "Typologie" : "Tipo de Propiedad"}
               value={propertyType}
               onChange={(e) => setPropertyType(e.target.value)}
               className="w-full px-4 py-3 bg-black border border-white/15 focus:border-[#E5D08F] text-white text-sm outline-none"
@@ -417,11 +423,13 @@ export default function SellWithUsForm({
           </div>
 
           <div>
-            <label className="block text-xs uppercase tracking-wider text-gray-400 mb-1.5">
+            <label htmlFor="sell-location-key" className="block text-xs uppercase tracking-wider text-gray-400 mb-1.5">
               {isEn ? "Destination / Location *" : isFr ? "Destination / Lieu *" : "Ubicación / Destino *"}
             </label>
             <select
+              id="sell-location-key"
               name="location_key"
+              aria-label={isEn ? "Destination / Location" : isFr ? "Destination / Lieu" : "Ubicación / Destino"}
               data-stage1-location-select="true"
               value={locationKey}
               onChange={(e) => setLocationKey(e.target.value)}
@@ -470,6 +478,7 @@ export default function SellWithUsForm({
             </label>
             <div className="flex gap-2">
               <select
+                aria-label={isEn ? "Currency" : isFr ? "Devise" : "Moneda"}
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
                 className="w-24 px-2 py-3 bg-black border border-white/15 text-white text-sm outline-none"
@@ -586,8 +595,8 @@ export default function SellWithUsForm({
       {/* 3. Fotos (4 o más: exterior/interior o vista aérea/otras si es terreno) */}
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
-          <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#E5D08F] flex items-center gap-2">
-            <FaCamera className="w-3.5 h-3.5" />
+          <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#E5D08F] flex items-center gap-2">
+            <FaCamera aria-hidden="true" className="w-3.5 h-3.5" />
             3.{" "}
             {isLand
               ? isEn
@@ -600,7 +609,7 @@ export default function SellWithUsForm({
               : isFr
               ? "Photos du Bien (4+ : Extérieur & Intérieur)"
               : "Fotos de la Propiedad (4 o más: Exterior e Interior)"}
-          </h3>
+          </h2>
           <span className="text-xs text-gray-400 font-mono">{photos.length} / 8</span>
         </div>
 

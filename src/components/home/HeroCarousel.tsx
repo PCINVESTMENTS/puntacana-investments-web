@@ -89,20 +89,18 @@ export default function HeroCarousel({ featuredImages, altText, showSlideBadge =
                                     src={img.mainImage}
                                     alt={slideAlt}
                                     fill
-                                    priority={isPriority}
-                                    {...(isPriority ? { fetchPriority: "high" } : {})}
-                                    sizes="100vw"
+                                    loading={isPriority ? "eager" : "lazy"}
+                                    sizes="(max-width: 768px) 640px, 100vw"
                                     className="object-cover"
-                                    quality={65}
+                                    quality={50}
                                 />
                             ) : (
                                 <Image
                                     src={img.backupImage}
                                     alt={slideAlt}
                                     fill
-                                    priority={isPriority}
-                                    fetchPriority={isPriority ? "high" : "auto"}
-                                    sizes="(max-width: 768px) 100vw, 100vw"
+                                    loading={isPriority ? "eager" : "lazy"}
+                                    sizes="(max-width: 768px) 640px, 100vw"
                                     className="object-cover"
                                     quality={50}
                                 />
