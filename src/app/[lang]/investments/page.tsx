@@ -154,8 +154,9 @@ export default async function InvestmentsPage({ params }: { params: Promise<{ la
                         className="object-cover"
                         priority={true}
                         fetchPriority="high"
-                        unoptimized={true}
-                        sizes="100vw"
+                        quality={55}
+                        unoptimized={heroImg.startsWith("http://127.0.0.1")}
+                        sizes="(max-width: 768px) 360px, 100vw"
                     />
                     {/* Subtle overlay for text readability only at the bottom */}
                     <div className="absolute inset-0 bg-gradient-to-t from-primary-black/80 via-transparent to-transparent"></div>

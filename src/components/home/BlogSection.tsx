@@ -1,5 +1,3 @@
-"use client";
-
 import { FaCalendarAlt, FaArrowRight } from "react-icons/fa";
 import { BlogPost } from "@/data/blog";
 import Link from "next/link";

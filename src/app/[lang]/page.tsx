@@ -8,15 +8,15 @@ import nextDynamic from 'next/dynamic';
 
 const PropertyListings = nextDynamic(() => import("@/components/home/PropertyListings"), { ssr: true });
 
-const ServicesSection = nextDynamic(() => import("@/components/home/ServicesSection"));
+import ServicesSection from "@/components/home/ServicesSection";
 const TestimonialsSection = nextDynamic(() => import("@/components/home/TestimonialsSection"));
-const BlogSection = nextDynamic(() => import("@/components/home/BlogSection"));
+import BlogSection from "@/components/home/BlogSection";
 const InvestmentsSection = nextDynamic(() => import("@/components/home/InvestmentsSection"));
-const OffMarketClub = nextDynamic(() => import("@/components/home/OffMarketClub"));
+import OffMarketClub from "@/components/home/OffMarketClub";
 const SellWithUsSection = nextDynamic(() => import("@/components/home/SellWithUsSection"));
-const FlyAndBuySection = nextDynamic(() => import("@/components/home/FlyAndBuySection"));
+import FlyAndBuySection from "@/components/home/FlyAndBuySection";
 const FutureProjectsSection = nextDynamic(() => import("@/components/home/FutureProjectsSection"));
-const LocationsSection = nextDynamic(() => import("@/components/home/LocationsSection").then(mod => mod.LocationsSection));
+import { LocationsSection } from "@/components/home/LocationsSection";
 import { AboutSection } from "@/components/home/AboutSection";
 import { stripCatalogProperties } from "@/lib/stripCatalogProperty";
 
@@ -139,7 +139,11 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
     if (bySalePos.length > 0) explicitHomeSale = bySalePos as unknown as Property[];
     if (byRentPos.length > 0) explicitHomeRent = byRentPos as unknown as Property[];
     if (byFeatPos.length > 0) explicitHomeFeatured = byFeatPos as unknown as Property[];
-    strippedPosts = mapSandboxBlogPosts(sandboxData.blog_posts || []).slice(0, 3);
+    strippedPosts = mapSandboxBlogPosts(sandboxData.blog_posts || []).slice(0, 3).map((post) => ({
+      ...post,
+      content: { es: "", en: "", fr: "" },
+      rawContent: null,
+    } as unknown as BlogPost));
   } else {
     // Fetch data from Sanity
     const rawProperties = await client.fetch(HOME_PAGE_PROPERTIES_QUERY);

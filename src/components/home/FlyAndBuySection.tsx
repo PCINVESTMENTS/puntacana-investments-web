@@ -1,5 +1,3 @@
-"use client";
-
 import { FaArrowRight, FaPlane, FaCheck } from "react-icons/fa";
 import { ScrollReveal } from "../ui/ScrollReveal";
 import Link from "next/link";

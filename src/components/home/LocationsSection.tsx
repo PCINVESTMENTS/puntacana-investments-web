@@ -34,19 +34,22 @@ export function LocationsSection({ dict, limit, lang = 'es', prioritizeImages = 
             <div className="absolute top-0 left-0 w-full h-full opacity-5 pointer-events-none"></div>
 
             <div className="max-w-7xl mx-auto px-4 relative z-10">
+                {isH1 ? (
+                    <div className="mb-12">
+                        <span className="text-luxury-gold uppercase tracking-[0.2em] text-sm font-semibold">{dict.subtitle}</span>
+                        <h1 className="text-4xl md:text-5xl font-serif font-bold mt-2 text-white">{dict.title}</h1>
+                    </div>
+                ) : (
                 <ScrollReveal width="100%">
                     <div className="mb-12">
                         <span className="text-luxury-gold uppercase tracking-[0.2em] text-sm font-semibold">{dict.subtitle}</span>
-                        {isH1 ? (
-                            <h1 className="text-4xl md:text-5xl font-serif font-bold mt-2 text-white">{dict.title}</h1>
-                        ) : (
-                            <h2 className="text-4xl font-serif font-bold mt-2 text-white">{dict.title}</h2>
-                        )}
+                        <h2 className="text-4xl font-serif font-bold mt-2 text-white">{dict.title}</h2>
                     </div>
                 </ScrollReveal>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {locations.map((loc, idx) => {
-                        const isPriority = prioritizeImages && idx < 4;
+                        const isPriority = prioritizeImages && idx === 0;
                         const l = lang === "en" ? "en" : lang === "fr" ? "fr" : "es";
                         const subzones = getSubzonesForDestination(loc.slug).slice(0, 4);
                         const subPreview = subzones.map((z) => z.label[l].replace(/\s*\(.*?\)\s*/g, "")).join(" · ");
@@ -61,10 +64,10 @@ export function LocationsSection({ dict, limit, lang = 'es', prioritizeImages = 
                                         src={loc.img}
                                         alt={lang === "en" ? `Luxury real estate in ${loc.title}` : lang === "fr" ? `Immobilier de luxe à ${loc.title}` : `Bienes raíces de lujo en ${loc.title}`}
                                         fill
-                                        quality={60}
+                                        quality={55}
                                         priority={isPriority}
                                         {...(isPriority ? { fetchPriority: "high" } : {})}
-                                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                                        sizes="(max-width: 768px) 360px, (max-width: 1200px) 46vw, 360px"
                                         className="object-cover transition-transform duration-700 group-hover:scale-110"
                                     />
                                 </div>

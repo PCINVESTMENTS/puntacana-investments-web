@@ -67,15 +67,15 @@ export default async function LocationsPage({ params }: { params: Promise<{ lang
         : dict.sections.locations;
 
     return (
-        <main className="min-h-screen bg-primary-black">
+        <div className="min-h-screen bg-primary-black">
             <Navbar
                 dict={dict.nav}
                 lang={lang}
-                servicesList={dict.sections.services.items}
+                servicesList={dict.sections.services.items.map((s: any) => ({ title: s.title, slug: s.slug }))}
                 propertyTypes={dict.properties.types}
             />
 
-            <div className="pt-20">
+            <main className="pt-20">
                 {/* Reusing LocationsSection without a limit to show all active dynamic locations */}
                 <LocationsSection
                     isH1={true}
@@ -84,9 +84,9 @@ export default async function LocationsPage({ params }: { params: Promise<{ lang
                     prioritizeImages={true}
                     apiLocations={dynamicLocations}
                 />
-            </div>
+            </main>
 
-            <Footer dict={dict} lang={lang} />
-        </main>
+            <Footer dict={{ footer: dict.footer }} lang={lang} />
+        </div>
     );
 }
