@@ -427,16 +427,35 @@ interface RemotePublicBundleResponse {
   phase8?: Record<string, any> | null;
 }
 
-const fetchRemotePublicBundleCached = cache(async (): Promise<RemotePublicBundleResponse | null> => {
-  const baseUrl = getPhase4BackendBaseUrl();
-  if (!baseUrl) return null;
+interface RemotePublicBundleCacheEntry {
+  data: RemotePublicBundleResponse;
+  fetchedAt: number;
+}
+
+const REMOTE_BUNDLE_TTL_MS = 45_000;
+const REMOTE_BUNDLE_STALE_MS = 300_000;
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __pciRemoteBundleCache: RemotePublicBundleCacheEntry | undefined;
+  // eslint-disable-next-line no-var
+  var __pciRemoteBundleInflight: Promise<RemotePublicBundleResponse | null> | undefined;
+}
+
+async function fetchRemotePublicBundleNetwork(
+  baseUrl: string
+): Promise<RemotePublicBundleResponse | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const res = await fetch(`${baseUrl}/api/properties-sandbox/public-bundle/`, {
         cache: "no-store",
       });
       if (res.ok) {
-        return (await res.json()) as RemotePublicBundleResponse;
+        const parsed = (await res.json()) as RemotePublicBundleResponse;
+        if (isCrmV2ProductionMode()) {
+          globalThis.__pciRemoteBundleCache = { data: parsed, fetchedAt: Date.now() };
+        }
+        return parsed;
       }
     } catch (err) {
       if (attempt === 1) {
@@ -448,6 +467,39 @@ const fetchRemotePublicBundleCached = cache(async (): Promise<RemotePublicBundle
     }
   }
   return null;
+}
+
+const fetchRemotePublicBundleCached = cache(async (): Promise<RemotePublicBundleResponse | null> => {
+  const baseUrl = getPhase4BackendBaseUrl();
+  if (!baseUrl) return null;
+
+  if (isCrmV2ProductionMode()) {
+    const now = Date.now();
+    const cached = globalThis.__pciRemoteBundleCache;
+    if (cached) {
+      const age = now - cached.fetchedAt;
+      if (age < REMOTE_BUNDLE_TTL_MS) {
+        return cached.data;
+      }
+      if (age < REMOTE_BUNDLE_STALE_MS) {
+        if (!globalThis.__pciRemoteBundleInflight) {
+          globalThis.__pciRemoteBundleInflight = fetchRemotePublicBundleNetwork(baseUrl).finally(() => {
+            globalThis.__pciRemoteBundleInflight = undefined;
+          });
+        }
+        return cached.data;
+      }
+    }
+    if (!globalThis.__pciRemoteBundleInflight) {
+      globalThis.__pciRemoteBundleInflight = fetchRemotePublicBundleNetwork(baseUrl).finally(() => {
+        globalThis.__pciRemoteBundleInflight = undefined;
+      });
+    }
+    const fresh = await globalThis.__pciRemoteBundleInflight;
+    return fresh || cached?.data || null;
+  }
+
+  return fetchRemotePublicBundleNetwork(baseUrl);
 });
 
 function resolveBackendMediaUrl(url: any, fallback = ""): string {

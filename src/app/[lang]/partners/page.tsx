@@ -150,7 +150,7 @@ export default async function PartnersPage({ params }: { params: Promise<{ lang:
                 dict={dict.nav} 
                 lang={lang} 
                 variant="solid" 
-                servicesList={dict.sections?.services?.items || []} 
+                servicesList={(dict.sections?.services?.items || []).map((s: any) => ({ title: s.title, slug: s.slug }))} 
                 propertyTypes={dict.properties?.types || {}} 
             />
 
@@ -272,7 +272,7 @@ export default async function PartnersPage({ params }: { params: Promise<{ lang:
             </section>
             </main>
 
-            <Footer dict={dict} lang={lang} />
+            <Footer dict={{ footer: dict.footer }} lang={lang} />
         </div>
     );
 }

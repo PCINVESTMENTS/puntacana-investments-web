@@ -56,9 +56,10 @@ export function AboutSection({ dict }: AboutSectionProps) {
                                     alt={`${ceoName} - Punta Cana Investments`}
                                     fill
                                     unoptimized={ceoImage.startsWith("http://127.0.0.1")}
-                                    quality={60}
-                                    sizes="(max-width: 768px) 384px, (max-width: 1024px) 50vw, 480px"
-                                    loading="eager"
+                                    quality={55}
+                                    sizes="(max-width: 768px) 360px, (max-width: 1024px) 50vw, 480px"
+                                    priority
+                                    fetchPriority="high"
                                     className="object-cover hover:scale-105 transition-transform duration-700"
                                 />
 

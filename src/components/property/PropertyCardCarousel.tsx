@@ -61,9 +61,9 @@ export default function PropertyCardCarousel({ images, title, priority = false }
                             src={srcImage}
                             alt={`${title} - Image ${idx + 1}`}
                             fill
-                            sizes="(max-width: 640px) 384px, (max-width: 1024px) 50vw, 384px"
+                            sizes="(max-width: 640px) 360px, (max-width: 1024px) 46vw, 360px"
                             className="object-cover grayscale-[20%] group-hover:grayscale-0 transition-all duration-700"
-                            quality={55}
+                            quality={50}
                             priority={idx === 0 && priority}
                             loading={idx === 0 && priority ? undefined : "lazy"}
                             {...(idx === 0 && priority ? { fetchPriority: "high" } : {})}

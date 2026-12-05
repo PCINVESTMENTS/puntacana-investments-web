@@ -147,7 +147,7 @@ export default async function PropertiesPage({
                 <Navbar
                     dict={dict.nav}
                     lang={lang}
-                    servicesList={dict.sections.services.items}
+                    servicesList={dict.sections.services.items.map((s: any) => ({ title: s.title, slug: s.slug }))}
                     propertyTypes={dict.properties.types}
                 />
                 <main className="pt-20">
@@ -173,7 +173,7 @@ export default async function PropertiesPage({
                         initialData={properties}
                     />
                 </main>
-                <Footer dict={dict} lang={lang} />
+                <Footer dict={{ footer: dict.footer }} lang={lang} />
             </div>
         );
     }
@@ -338,7 +338,7 @@ export default async function PropertiesPage({
             <Navbar
                 dict={dict.nav}
                 lang={lang}
-                servicesList={dict.sections.services.items}
+                servicesList={dict.sections.services.items.map((s: any) => ({ title: s.title, slug: s.slug }))}
                 propertyTypes={dict.properties.types}
             />
 
@@ -361,7 +361,7 @@ export default async function PropertiesPage({
                 />
             </main>
 
-            <Footer dict={dict} lang={lang} />
+            <Footer dict={{ footer: dict.footer }} lang={lang} />
         </div>
     );
 }

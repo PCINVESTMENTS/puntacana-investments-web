@@ -652,12 +652,17 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
-      <Navbar dict={dict.nav} lang={lang} servicesList={effectiveServicesDict.items} propertyTypes={dict.properties.types} />
+      <Navbar
+        dict={dict.nav}
+        lang={lang}
+        servicesList={effectiveServicesDict.items.map((s: any) => ({ title: s.title, slug: s.slug }))}
+        propertyTypes={dict.properties.types}
+      />
       <main>
         <Hero dict={effectiveHeroDict} featuredImages={featuredImages} showSlideBadge={heroSliderCustom} />
         {sectionsOrder.map((secKey) => renderHomeSection(secKey))}
       </main>
-      <Footer dict={dict} lang={lang} />
+      <Footer dict={{ footer: dict.footer }} lang={lang} />
     </div>
   );
 }

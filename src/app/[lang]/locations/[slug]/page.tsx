@@ -289,7 +289,7 @@ export default async function LocationDetailPage({
       <Navbar
         dict={dict.nav}
         lang={l}
-        servicesList={dict.sections.services.items}
+        servicesList={dict.sections.services.items.map((s: any) => ({ title: s.title, slug: s.slug }))}
         propertyTypes={dict.properties.types}
       />
 
@@ -405,7 +405,7 @@ export default async function LocationDetailPage({
       />
       </main>
 
-      <Footer dict={dict} lang={l} />
+      <Footer dict={{ footer: dict.footer }} lang={l} />
     </div>
   );
 }
