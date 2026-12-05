@@ -3,7 +3,6 @@
 import { useActionState, useRef, useEffect, useState } from 'react';
 import { submitContactForm } from '@/app/actions/contact';
 import { FormAntispamFields } from '@/components/forms/FormAntispamFields';
-import { motion } from 'framer-motion';
 import { FaPaperPlane, FaSpinner, FaCheckCircle } from 'react-icons/fa';
 
 interface ContactFormProps {
@@ -120,11 +119,9 @@ export default function ContactForm({
         const refCode = (state as any).reference_code as string | undefined;
         const isSandbox = Boolean((state as any).sandbox_isolated);
         return (
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
+            <div
                 data-contact-confirmation="true"
-                className="bg-zinc-900 border border-luxury-gold/30 p-8 rounded-xl text-center shadow-2xl"
+                className="animate-fade-in bg-zinc-900 border border-luxury-gold/30 p-8 rounded-xl text-center shadow-2xl"
             >
                 <div className="flex justify-center mb-4 text-luxury-gold">
                     <FaCheckCircle aria-hidden="true" size={48} />
@@ -160,12 +157,13 @@ export default function ContactForm({
                     </p>
                 ) : null}
                 <button
+                    type="button"
                     onClick={() => window.location.reload()}
                     className="mt-6 px-6 py-2 bg-transparent border border-luxury-gold text-luxury-gold hover:bg-luxury-gold hover:text-black transition-colors rounded-full"
                 >
                     {lang === 'es' ? 'Enviar otro mensaje' : lang === 'fr' ? 'Envoyer un autre message' : 'Send another message'}
                 </button>
-            </motion.div>
+            </div>
         );
     }
 
@@ -199,7 +197,7 @@ export default function ContactForm({
                         placeholder={dict.placeholders.name}
                         required
                         autoComplete="name"
-                        className="w-full bg-zinc-900 border border-zinc-800 focus:border-luxury-gold rounded-lg px-4 py-3 text-white placeholder-zinc-600 outline-none transition-colors"
+                        className="w-full bg-zinc-900 border border-zinc-800 focus:border-luxury-gold rounded-lg px-4 py-3 text-white placeholder-zinc-400 outline-none transition-colors"
                     />
                 </div>
 
@@ -214,7 +212,7 @@ export default function ContactForm({
                         placeholder="+1 (555) 000-0000"
                         autoComplete="tel"
                         required
-                        className="w-full bg-zinc-900 border border-zinc-800 focus:border-luxury-gold rounded-lg px-4 py-3 text-white placeholder-zinc-600 outline-none transition-colors"
+                        className="w-full bg-zinc-900 border border-zinc-800 focus:border-luxury-gold rounded-lg px-4 py-3 text-white placeholder-zinc-400 outline-none transition-colors"
                     />
                 </div>
             </div>
@@ -230,7 +228,7 @@ export default function ContactForm({
                     placeholder={dict.placeholders.email}
                     required
                     autoComplete="email"
-                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-luxury-gold rounded-lg px-4 py-3 text-white placeholder-zinc-600 outline-none transition-colors"
+                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-luxury-gold rounded-lg px-4 py-3 text-white placeholder-zinc-400 outline-none transition-colors"
                 />
             </div>
 
@@ -282,7 +280,7 @@ export default function ContactForm({
                     onChange={(e) => setMessageValue(e.target.value)}
                     placeholder={messagePlaceholder || dict.placeholders.message}
                     required
-                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-luxury-gold rounded-lg px-4 py-3 text-white placeholder-zinc-500 outline-none transition-colors resize-none"
+                    className="w-full bg-zinc-900 border border-zinc-800 focus:border-luxury-gold rounded-lg px-4 py-3 text-white placeholder-zinc-400 outline-none transition-colors resize-none"
                 />
             </div>
 

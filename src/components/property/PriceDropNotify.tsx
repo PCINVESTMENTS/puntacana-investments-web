@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { FaBell, FaCheck, FaTimes } from "react-icons/fa";
 
 export default function PriceDropNotify({ lang, propertyTitle }: { lang: string; propertyTitle: string }) {
@@ -100,95 +99,91 @@ export default function PriceDropNotify({ lang, propertyTitle }: { lang: string;
                     }}
                     className="w-full flex items-center justify-center gap-2 text-luxury-gold hover:text-white transition-colors text-sm font-bold uppercase tracking-widest border border-luxury-gold/30 p-4 rounded hover:border-luxury-gold cursor-pointer"
                 >
-                    <FaBell /> {copy.button}
+                    <FaBell aria-hidden="true" /> {copy.button}
                 </button>
             ) : (
                 <div
                     data-price-drop-active="true"
-                    className="flex items-center justify-center gap-2 text-green-500 text-sm font-bold uppercase tracking-widest bg-green-500/10 p-4 rounded border border-green-500/30"
+                    className="flex items-center justify-center gap-2 text-emerald-300 text-sm font-bold uppercase tracking-widest bg-emerald-500/15 p-4 rounded border border-emerald-500/30"
                 >
-                    <FaCheck /> {copy.active}
+                    <FaCheck aria-hidden="true" /> {copy.active}
                     {refCode ? ` · ${refCode}` : ""}
                 </div>
             )}
 
-            <AnimatePresence>
-                {showModal && (
-                    <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
+            {showModal && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={copy.modalTitle}
+                    className="fixed inset-0 z-[2000] flex items-center justify-center p-4 animate-fade-in"
+                >
+                    <div
+                        onClick={() => setShowModal(false)}
+                        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+                    />
+
+                    <div className="relative bg-dark-gray border border-luxury-gold/30 p-8 rounded-2xl w-full max-w-md shadow-2xl animate-scale-up">
+                        <button
+                            type="button"
                             onClick={() => setShowModal(false)}
-                            className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-                        ></motion.div>
-
-                        <motion.div
-                            initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                            animate={{ scale: 1, opacity: 1, y: 0 }}
-                            exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                            className="relative bg-dark-gray border border-luxury-gold/30 p-8 rounded-2xl w-full max-w-md shadow-2xl"
+                            className="absolute top-4 right-4 text-gray-300 hover:text-white cursor-pointer p-2"
+                            title={copy.close}
+                            aria-label={copy.close}
                         >
-                            <button
-                                type="button"
-                                onClick={() => setShowModal(false)}
-                                className="absolute top-4 right-4 text-gray-500 hover:text-white cursor-pointer"
-                                title={copy.close}
-                                aria-label={copy.close}
-                            >
-                                <FaTimes />
-                            </button>
+                            <FaTimes aria-hidden="true" />
+                        </button>
 
-                            <div className="text-center mb-6">
-                                <div className="w-16 h-16 bg-luxury-gold/20 text-luxury-gold rounded-full flex items-center justify-center text-2xl mx-auto mb-4">
-                                    <FaBell />
-                                </div>
-                                <h3 className="text-2xl font-serif font-bold text-white mb-2">
-                                    {copy.modalTitle}
-                                </h3>
-                                <p className="text-gray-400 text-sm">
-                                    {copy.modalDesc}
-                                </p>
+                        <div className="text-center mb-6">
+                            <div className="w-16 h-16 bg-luxury-gold/20 text-luxury-gold rounded-full flex items-center justify-center text-2xl mx-auto mb-4">
+                                <FaBell aria-hidden="true" />
                             </div>
-
-                            <form onSubmit={handleSubscribe} className="space-y-4">
-                                <input
-                                    type="text"
-                                    name="website"
-                                    tabIndex={-1}
-                                    autoComplete="off"
-                                    value={honeypot}
-                                    onChange={(e) => setHoneypot(e.target.value)}
-                                    className="hidden"
-                                    aria-hidden="true"
-                                />
-                                <input
-                                    type="email"
-                                    required
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    placeholder={copy.placeholder}
-                                    className="w-full bg-black border border-white/10 p-4 rounded text-white focus:border-luxury-gold outline-none"
-                                />
-                                {errorMsg && (
-                                    <p className="text-xs text-red-400 text-center">{errorMsg}</p>
-                                )}
-                                <button
-                                    type="submit"
-                                    disabled={submitting}
-                                    className="w-full bg-luxury-gold text-black font-bold py-4 uppercase tracking-widest hover:bg-white transition-colors shadow-lg disabled:opacity-60 cursor-pointer"
-                                >
-                                    {submitting ? copy.sending : copy.confirm}
-                                </button>
-                            </form>
-
-                            <p className="text-[10px] text-gray-600 uppercase text-center mt-6 tracking-widest font-bold">
-                                {copy.footer}
+                            <h3 className="text-2xl font-serif font-bold text-white mb-2">
+                                {copy.modalTitle}
+                            </h3>
+                            <p className="text-gray-300 text-sm">
+                                {copy.modalDesc}
                             </p>
-                        </motion.div>
+                        </div>
+
+                        <form onSubmit={handleSubscribe} className="space-y-4">
+                            <input
+                                type="text"
+                                name="website"
+                                tabIndex={-1}
+                                autoComplete="off"
+                                value={honeypot}
+                                onChange={(e) => setHoneypot(e.target.value)}
+                                className="hidden"
+                                aria-hidden="true"
+                            />
+                            <input
+                                type="email"
+                                required
+                                aria-label={copy.placeholder}
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                placeholder={copy.placeholder}
+                                className="w-full bg-black border border-white/15 p-4 rounded text-white placeholder-gray-400 focus:border-luxury-gold outline-none"
+                            />
+                            {errorMsg && (
+                                <p className="text-xs text-red-300 text-center">{errorMsg}</p>
+                            )}
+                            <button
+                                type="submit"
+                                disabled={submitting}
+                                className="w-full bg-luxury-gold text-black font-bold py-4 uppercase tracking-widest hover:bg-white transition-colors shadow-lg disabled:opacity-60 cursor-pointer"
+                            >
+                                {submitting ? copy.sending : copy.confirm}
+                            </button>
+                        </form>
+
+                        <p className="text-xs text-gray-400 uppercase text-center mt-6 tracking-widest font-semibold">
+                            {copy.footer}
+                        </p>
                     </div>
-                )}
-            </AnimatePresence>
+                </div>
+            )}
         </div>
     );
 }

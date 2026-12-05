@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getPhase4BackendBaseUrl } from "@/lib/localSandbox";
 
 export interface OfficialWhatsAppContact {
@@ -14,7 +15,7 @@ export const DEFAULT_OFFICIAL_WHATSAPP: OfficialWhatsAppContact = {
   wa_url: "https://wa.me/18294084322",
 };
 
-export async function fetchOfficialWhatsAppContact(): Promise<OfficialWhatsAppContact> {
+export const fetchOfficialWhatsAppContact = cache(async (): Promise<OfficialWhatsAppContact> => {
   try {
     const base = (
       getPhase4BackendBaseUrl() ||
@@ -25,10 +26,10 @@ export async function fetchOfficialWhatsAppContact(): Promise<OfficialWhatsAppCo
       .replace(/\/+$/, "");
 
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2200);
+    const timer = setTimeout(() => ctrl.abort(), 1800);
     try {
       const res = await fetch(`${base}/api/marketing/public/contact-channels/`, {
-        cache: "no-store",
+        next: { revalidate: 300 },
         signal: ctrl.signal,
       });
       if (!res.ok) return DEFAULT_OFFICIAL_WHATSAPP;
@@ -49,4 +50,4 @@ export async function fetchOfficialWhatsAppContact(): Promise<OfficialWhatsAppCo
     // Non-blocking fallback
   }
   return DEFAULT_OFFICIAL_WHATSAPP;
-}
+});

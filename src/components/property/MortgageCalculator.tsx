@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { FaCalculator, FaDollarSign, FaPercentage, FaCalendarAlt } from "react-icons/fa";
 
 interface MortgageCalculatorProps {
@@ -57,6 +57,11 @@ const MORTGAGE_COPY = {
 };
 
 export default function MortgageCalculator({ price, lang = "es" }: MortgageCalculatorProps) {
+    const baseId = useId();
+    const downRangeId = `${baseId}-down-range`;
+    const downAmtId = `${baseId}-down-amt`;
+    const rateId = `${baseId}-rate`;
+    const yearsId = `${baseId}-years`;
     const l = (lang === "en" || lang === "fr" ? lang : "es") as "es" | "en" | "fr";
     const copy = MORTGAGE_COPY[l];
     const [loanAmount, setLoanAmount] = useState(price * 0.8); // Default 20% down
@@ -114,23 +119,24 @@ export default function MortgageCalculator({ price, lang = "es" }: MortgageCalcu
     return (
         <div className="bg-dark-gray p-8 border border-white/5 rounded-lg" data-mortgage-calculator="true" data-lang={l}>
             <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-6 uppercase tracking-wider flex items-center gap-3">
-                <FaCalculator /> {copy.title}
+                <FaCalculator aria-hidden="true" /> {copy.title}
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {/* Inputs */}
                 <div className="space-y-6">
                     <div>
-                        <label className="block text-gray-400 text-xs uppercase font-bold mb-2">{copy.propertyPrice}</label>
+                        <span className="block text-gray-300 text-xs uppercase font-bold mb-2">{copy.propertyPrice}</span>
                         <div className="text-2xl font-bold text-white">{formatCurrency(price)}</div>
                     </div>
 
                     <div>
-                        <label className="block text-gray-400 text-xs uppercase font-bold mb-2 flex justify-between">
+                        <label htmlFor={downRangeId} className="block text-gray-300 text-xs uppercase font-bold mb-2 flex justify-between">
                             <span>{copy.downPayment}</span>
                             <span className="text-luxury-gold">{Math.round((downPayment / price) * 100)}%</span>
                         </label>
                         <input
+                            id={downRangeId}
                             type="range"
                             min="0"
                             max={price}
@@ -141,44 +147,47 @@ export default function MortgageCalculator({ price, lang = "es" }: MortgageCalcu
                             className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-luxury-gold mb-2"
                         />
                         <div className="relative">
-                            <FaDollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+                            <FaDollarSign aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                             <input
+                                id={downAmtId}
                                 type="number"
                                 value={downPayment}
                                 aria-label={copy.downPaymentAmtAria}
                                 onChange={(e) => handleDownPaymentChange(Number(e.target.value))}
-                                className="w-full bg-black border border-white/10 rounded pl-8 pr-4 py-2 text-white focus:border-luxury-gold outline-none"
+                                className="w-full bg-black border border-white/15 rounded pl-8 pr-4 py-2 text-white focus:border-luxury-gold outline-none"
                             />
                         </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-gray-400 text-xs uppercase font-bold mb-2">{copy.interestRate}</label>
+                            <label htmlFor={rateId} className="block text-gray-300 text-xs uppercase font-bold mb-2">{copy.interestRate}</label>
                             <div className="relative">
-                                <FaPercentage className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs" />
+                                <FaPercentage aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
                                 <input
+                                    id={rateId}
                                     type="number"
                                     step="0.1"
                                     value={interestRate}
                                     aria-label={copy.interestRateAria}
                                     onChange={(e) => setInterestRate(Number(e.target.value))}
-                                    className="w-full bg-black border border-white/10 rounded pl-8 pr-4 py-2 text-white focus:border-luxury-gold outline-none"
+                                    className="w-full bg-black border border-white/15 rounded pl-8 pr-4 py-2 text-white focus:border-luxury-gold outline-none"
                                 />
                             </div>
                         </div>
                         <div>
-                            <label className="block text-gray-400 text-xs uppercase font-bold mb-2">{copy.years}</label>
+                            <label htmlFor={yearsId} className="block text-gray-300 text-xs uppercase font-bold mb-2">{copy.years}</label>
                             <div className="relative">
-                                <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs" />
+                                <FaCalendarAlt aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
                                 <input
+                                    id={yearsId}
                                     type="number"
                                     min="1"
                                     max="40"
                                     value={loanTerm}
                                     aria-label={copy.yearsAria}
                                     onChange={(e) => setLoanTerm(Number(e.target.value))}
-                                    className="w-full bg-black border border-white/10 rounded pl-8 pr-4 py-2 text-white focus:border-luxury-gold outline-none"
+                                    className="w-full bg-black border border-white/15 rounded pl-8 pr-4 py-2 text-white focus:border-luxury-gold outline-none"
                                 />
                             </div>
                         </div>
@@ -187,21 +196,21 @@ export default function MortgageCalculator({ price, lang = "es" }: MortgageCalcu
 
                 {/* Results */}
                 <div className="flex flex-col justify-center items-center bg-black/30 p-6 rounded-lg border border-white/5 text-center">
-                    <span className="text-gray-400 text-sm uppercase tracking-widest mb-2">{copy.estimatedMonthly}</span>
+                    <span className="text-gray-300 text-sm uppercase tracking-widest mb-2">{copy.estimatedMonthly}</span>
                     <span className="text-4xl md:text-5xl font-bold text-luxury-gold mb-4">
                         {formatCurrency(monthlyPayment)}
                     </span>
                     <div className="w-full space-y-2 mt-4 text-sm text-gray-300 font-medium border-t border-white/10 pt-4">
                         <div className="flex justify-between">
                             <span>{copy.loan}</span>
-                            <span className="text-gray-300">{formatCurrency(loanAmount)}</span>
+                            <span className="text-gray-200">{formatCurrency(loanAmount)}</span>
                         </div>
                         <div className="flex justify-between">
                             <span>{copy.initialPayment}</span>
-                            <span className="text-gray-300">{formatCurrency(downPayment)}</span>
+                            <span className="text-gray-200">{formatCurrency(downPayment)}</span>
                         </div>
                     </div>
-                    <p className="text-xs text-gray-400 font-medium mt-6 italic">
+                    <p className="text-xs text-gray-300 font-medium mt-6 italic">
                         {copy.disclaimer}
                     </p>
                 </div>

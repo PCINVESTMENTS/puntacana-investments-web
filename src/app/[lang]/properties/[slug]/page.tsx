@@ -90,8 +90,8 @@ async function fetchPublicPropertySeo(slug: string, lang: string): Promise<Publi
         const res = await fetch(
             `${backendBase}/api/marketing/public/property-seo/?slug=${encodeURIComponent(slug)}&lang=${encodeURIComponent(lang)}`,
             {
-                cache: "no-store",
-                signal: AbortSignal.timeout(2500),
+                next: { revalidate: 60 },
+                signal: AbortSignal.timeout(2000),
             }
         );
         if (!res.ok) return null;
@@ -615,7 +615,7 @@ function generateJsonLd(
                           priceCurrency: offerCurrency,
                           businessFunction: 'http://purl.org/goodrelations/v1#Sell',
                           itemOffered: {
-                              '@type': 'SingleFamilyResidence',
+                              '@type': property.type === 'condo' ? 'Apartment' : property.type === 'commercial' || property.type === 'land' ? 'Place' : 'SingleFamilyResidence',
                               name: getTypologyLocalizedName(t, lang),
                               ...(t.beds > 0 ? { numberOfRooms: t.beds, numberOfBedrooms: t.beds } : {}),
                               ...(t.baths > 0 ? { numberOfBathroomsTotal: t.baths } : {}),
@@ -746,54 +746,52 @@ export const dynamic = "force-dynamic";
 
 export default async function PropertyPage({ params }: { params: Promise<{ lang: string, slug: string }> }) {
     const { lang, slug } = await params;
-    const dict = await getDictionary(lang as "es" | "en" | "fr");
+    const sandboxEnabled = isLocalSandboxEnabled();
 
-    let property: Property;
-    if (isLocalSandboxEnabled()) {
-        const sbProp = await fetchLocalSandboxPropertyBySlug(slug);
-        if (!sbProp) {
-            notFound();
-        }
-        property = sbProp;
-    } else {
-        const localProperty = properties.find(p => p.slug === slug);
-        const propertyData = await client.fetch(PROPERTY_BY_SLUG_QUERY, { slug });
-
-        if (propertyData) {
-            const mappedSanity = mapSanityProperty(propertyData);
-            if (localProperty) {
-                property = {
-                    ...localProperty,
-                    ...mappedSanity,
-                    image: mappedSanity.image || localProperty.image,
-                    gallery: (mappedSanity.gallery && mappedSanity.gallery.length > 0) ? mappedSanity.gallery : localProperty.gallery,
-                    price: (mappedSanity.id === 999 || mappedSanity.id === 998) ? localProperty.price : (mappedSanity.price || localProperty.price),
-                    description: {
-                        en: mappedSanity.description?.en || localProperty.description?.en || "",
-                        es: mappedSanity.description?.es || localProperty.description?.es || "",
-                        fr: mappedSanity.description?.fr || localProperty.description?.fr || mappedSanity.description?.en || localProperty.description?.en || ""
-                    },
-                    features: {
-                        en: (mappedSanity.features?.en && mappedSanity.features.en.length > 0) ? mappedSanity.features.en : (localProperty.features?.en || []),
-                        es: (mappedSanity.features?.es && mappedSanity.features.es.length > 0) ? mappedSanity.features.es : (localProperty.features?.es || []),
-                        fr: (mappedSanity.features?.fr && mappedSanity.features.fr.length > 0) ? mappedSanity.features.fr : (localProperty.features?.fr || [])
-                    }
-                };
-            } else {
-                property = mappedSanity;
-            }
-        } else if (localProperty) {
-            property = localProperty;
-        } else {
-            notFound();
-        }
-    }
-
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.puntacanainvestmentsrd.com';
-    const [seoPayload, officialWa] = await Promise.all([
-        fetchPublicPropertySeo(property.slug || slug, lang),
+    const [dict, initialSeoPayload, officialWa, resolvedProperty] = await Promise.all([
+        getDictionary(lang as "es" | "en" | "fr"),
+        fetchPublicPropertySeo(slug, lang),
         fetchOfficialWhatsAppContact(),
+        sandboxEnabled
+            ? fetchLocalSandboxPropertyBySlug(slug)
+            : client.fetch(PROPERTY_BY_SLUG_QUERY, { slug }).then((propertyData) => {
+                  const localProperty = properties.find((p) => p.slug === slug);
+                  if (propertyData) {
+                      const mappedSanity = mapSanityProperty(propertyData);
+                      if (localProperty) {
+                          return {
+                              ...localProperty,
+                              ...mappedSanity,
+                              image: mappedSanity.image || localProperty.image,
+                              gallery: (mappedSanity.gallery && mappedSanity.gallery.length > 0) ? mappedSanity.gallery : localProperty.gallery,
+                              price: (mappedSanity.id === 999 || mappedSanity.id === 998) ? localProperty.price : (mappedSanity.price || localProperty.price),
+                              description: {
+                                  en: mappedSanity.description?.en || localProperty.description?.en || "",
+                                  es: mappedSanity.description?.es || localProperty.description?.es || "",
+                                  fr: mappedSanity.description?.fr || localProperty.description?.fr || mappedSanity.description?.en || localProperty.description?.en || ""
+                              },
+                              features: {
+                                  en: (mappedSanity.features?.en && mappedSanity.features.en.length > 0) ? mappedSanity.features.en : (localProperty.features?.en || []),
+                                  es: (mappedSanity.features?.es && mappedSanity.features.es.length > 0) ? mappedSanity.features.es : (localProperty.features?.es || []),
+                                  fr: (mappedSanity.features?.fr && mappedSanity.features.fr.length > 0) ? mappedSanity.features.fr : (localProperty.features?.fr || [])
+                              }
+                          };
+                      }
+                      return mappedSanity;
+                  }
+                  return localProperty || null;
+              }),
     ]);
+
+    if (!resolvedProperty) {
+        notFound();
+    }
+    const property: Property = resolvedProperty;
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.puntacanainvestmentsrd.com';
+    const seoPayload =
+        property.slug && property.slug !== slug
+            ? await fetchPublicPropertySeo(property.slug, lang)
+            : initialSeoPayload;
     const jsonLd = generateJsonLd(property, lang, baseUrl, seoPayload);
     const formatPrice = (price: number) => {
         if (price === 0) {
@@ -908,13 +906,14 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
         ) : null;
 
         return (
-            <main className="min-h-screen bg-primary-black text-white">
+            <div className="min-h-screen bg-primary-black text-white flex flex-col">
                 <script
                     type="application/ld+json"
                     dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
                 />
                 <Navbar dict={dict.nav} lang={lang} />
-                <PropertyTypologyDetailClient
+                <main className="flex-1">
+                    <PropertyTypologyDetailClient
                     property={property}
                     typologies={pageTypologies}
                     lang={lang}
@@ -952,19 +951,21 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                             lang={lang}
                         />
                     }
-                />
+                    />
+                </main>
                 <Footer dict={dict} lang={lang} />
-            </main>
+            </div>
         );
     }
 
     return (
-        <main className="min-h-screen bg-primary-black text-white">
+        <div className="min-h-screen bg-primary-black text-white flex flex-col">
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
             />
             <Navbar dict={dict.nav} lang={lang} />
+            <main className="flex-1">
 
             {/* Extended Hero / Header */}
             <div className="relative min-h-[68vh] md:min-h-[72vh] flex flex-col justify-end pt-28 sm:pt-32 md:pt-36">
@@ -1125,7 +1126,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                 </div>
                             )}
                             <div className={`flex flex-col items-center ${property.type === 'land' ? 'col-span-2 md:col-span-3' : property.type === 'commercial' ? 'col-span-2' : ''}`}>
-                                <FaRulerCombined className="text-4xl text-luxury-gold mb-3" />
+                                <FaRulerCombined aria-hidden="true" className="text-4xl text-luxury-gold mb-3" />
                                 <span className="text-2xl font-bold">{property.area} m² / {Math.round(property.area * 10.764).toLocaleString()} ft²</span>
                                 <span className="text-gray-400 text-xs uppercase tracking-wider">
                                     {property.type === 'land'
@@ -1265,6 +1266,9 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                                             </div>
                                             <VideoPlayer
                                                 url={resolvedTourUrl}
+                                                poster={property.image}
+                                                lang={lang}
+                                                isVirtualTour
                                                 title={lang === 'en' ? '360° Virtual Tour' : lang === 'fr' ? 'Visite Virtuelle 360°' : 'Tour Virtual 360°'}
                                             />
                                         </div>
@@ -1595,8 +1599,9 @@ export default async function PropertyPage({ params }: { params: Promise<{ lang:
                     </div>
                 </div>
             </div>
+            </main>
 
             <Footer dict={dict} lang={lang} />
-        </main>
+        </div>
     );
 }

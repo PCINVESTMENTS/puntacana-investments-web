@@ -83,7 +83,7 @@ import { SiteConfigProvider } from "@/components/layout/SiteConfigContext";
 import { FavoritesProvider } from "@/components/property/FavoritesContext";
 import FavoritesDrawer from "@/components/property/FavoritesDrawer";
 import CleanPreviewBanner from "@/components/layout/CleanPreviewBanner";
-import AIAssistant from "@/components/ui/AIAssistant";
+import AIAssistantLauncher from "@/components/ui/AIAssistantLauncher";
 import {
   fetchLocalSandboxCatalog,
   fetchLocalSandboxPhase8,
@@ -109,10 +109,12 @@ export default async function RootLayout({
   const { lang } = await params;
   const localSandbox = isLocalSandboxEnabled();
   const cleanPreview = await getCleanPreviewFlags();
-  const phase8Config = await fetchLocalSandboxPhase8(cleanPreview);
-  const officialWhatsApp = await fetchOfficialWhatsAppContact();
+  const [phase8Config, officialWhatsApp, sandboxCatalog] = await Promise.all([
+    fetchLocalSandboxPhase8(cleanPreview),
+    fetchOfficialWhatsAppContact(),
+    localSandbox ? fetchLocalSandboxCatalog(cleanPreview) : Promise.resolve(null),
+  ]);
   const mergedSiteConfig = { ...(phase8Config || {}), official_whatsapp: officialWhatsApp };
-  const sandboxCatalog = localSandbox ? await fetchLocalSandboxCatalog(cleanPreview) : null;
   const availableFavoriteSlugs = sandboxCatalog
     ? sandboxCatalog.properties
         .map((p: any) =>
@@ -135,6 +137,8 @@ export default async function RootLayout({
   return (
     <html lang={lang}>
       <head>
+        <link rel="preconnect" href="https://puntacana-fortress-production.up.railway.app" />
+        <link rel="dns-prefetch" href="https://puntacana-fortress-production.up.railway.app" />
         <link rel="preconnect" href="https://cdn.sanity.io" />
         <link rel="dns-prefetch" href="https://cdn.sanity.io" />
         {/* Scripts are now loaded dynamically via DelayedTracking to prevent TBT */}
@@ -145,8 +149,13 @@ export default async function RootLayout({
                 {/* Google Tag Manager (noscript) */}
         {gtmId && (
           <noscript>
-            <iframe src={`https://www.googletagmanager.com/ns.html?id=${gtmId}`}
-            height="0" width="0" style={{ display: "none", visibility: "hidden" }}></iframe>
+            <iframe
+              src={`https://www.googletagmanager.com/ns.html?id=${gtmId}`}
+              title="Google Tag Manager"
+              height="0"
+              width="0"
+              style={{ display: "none", visibility: "hidden" }}
+            ></iframe>
           </noscript>
         )}
 
@@ -173,7 +182,7 @@ export default async function RootLayout({
                   includeCabezaDeToro={cleanPreview.includeCabezaDeToro}
                 />
               )}
-              {!cleanPreview.enabled && process.env.NEXT_PUBLIC_DISABLE_CHATBOT !== "true" && <AIAssistant lang={lang} />}
+              {!cleanPreview.enabled && process.env.NEXT_PUBLIC_DISABLE_CHATBOT !== "true" && <AIAssistantLauncher lang={lang} />}
             </CompareProvider>
           </FavoritesProvider>
         </SiteConfigProvider>

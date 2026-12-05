@@ -310,9 +310,9 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
                         {/* Language Switcher (preserves current property/route and query params across ES/EN/FR) */}
                         {showLanguageSwitcher && (
                             <div className="flex gap-1.5 text-[11px] font-bold text-white border-l border-white/20 pl-2.5 flex-shrink-0">
-                                <Link href={getLocalizedHref("es")} className={`hover:text-luxury-gold ${lang === 'es' ? 'text-luxury-gold' : ''}`}>ES</Link>
-                                <Link href={getLocalizedHref("en")} className={`hover:text-luxury-gold ${lang === 'en' ? 'text-luxury-gold' : ''}`}>EN</Link>
-                                <Link href={getLocalizedHref("fr")} className={`hover:text-luxury-gold ${lang === 'fr' ? 'text-luxury-gold' : ''}`}>FR</Link>
+                                <Link href={getLocalizedHref("es")} aria-label="Español" className={`px-1 py-1.5 hover:text-luxury-gold ${lang === 'es' ? 'text-luxury-gold' : ''}`}>ES</Link>
+                                <Link href={getLocalizedHref("en")} aria-label="English" className={`px-1 py-1.5 hover:text-luxury-gold ${lang === 'en' ? 'text-luxury-gold' : ''}`}>EN</Link>
+                                <Link href={getLocalizedHref("fr")} aria-label="Français" className={`px-1 py-1.5 hover:text-luxury-gold ${lang === 'fr' ? 'text-luxury-gold' : ''}`}>FR</Link>
                             </div>
                         )}
                     </div>
@@ -340,7 +340,9 @@ export default function Navbar({ dict, lang, servicesList = [], propertyTypes, v
                             </button>
                         )}
                         <button
+                            type="button"
                             onClick={() => setIsOpen(!isOpen)}
+                            aria-expanded={isOpen}
                             aria-label={isOpen ? "Close menu" : "Open menu"}
                             className="text-luxury-gold hover:text-white focus:outline-none text-2xl transition-transform p-3 -mr-2"
                         >

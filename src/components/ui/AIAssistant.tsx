@@ -313,14 +313,14 @@ const UI_TEXT: Record<
   },
 };
 
-export default function AIAssistant({ lang }: { lang: string }) {
+export default function AIAssistant({ lang, initialOpen = false }: { lang: string; initialOpen?: boolean }) {
   const pageLang = normLang(lang);
   const pathname = usePathname() || "";
   const router = useRouter();
   const officialWa = useOfficialWhatsApp();
 
-  const [isOpen, setIsOpen] = useState(false);
-  const [showBubbleHint, setShowBubbleHint] = useState(true);
+  const [isOpen, setIsOpen] = useState(initialOpen);
+  const [showBubbleHint, setShowBubbleHint] = useState(!initialOpen);
   const [activeLang, setActiveLang] = useState<LangCode>(pageLang);
   const [languageConfirmed, setLanguageConfirmed] = useState(false);
   const [interactionChosen, setInteractionChosen] = useState<"none" | "voice" | "text">("none");

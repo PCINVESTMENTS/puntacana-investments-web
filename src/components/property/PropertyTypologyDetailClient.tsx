@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   FaBed,
   FaBath,
@@ -15,11 +16,6 @@ import {
 } from "react-icons/fa";
 import FavoriteButton from "@/components/property/FavoriteButton";
 import BrochureVipDownloadButton from "@/components/property/BrochureVipDownloadButton";
-import PropertyGallery from "@/components/property/PropertyGallery";
-import VideoPlayer from "@/components/property/VideoPlayer";
-import MortgageCalculator from "@/components/property/MortgageCalculator";
-import ROICalculator from "@/components/property/ROICalculator";
-import ContactForm from "@/components/contact/ContactForm";
 import {
   formatTypologyPrice,
   getTypologyLocalizedBadge,
@@ -28,6 +24,22 @@ import {
   getTypologyLocalizedName,
   type PropertyTypology,
 } from "@/lib/propertyTypologies";
+
+const PropertyGallery = dynamic(() => import("@/components/property/PropertyGallery"), {
+  loading: () => <div className="h-[400px] md:h-[600px] bg-white/5 rounded" />,
+});
+const VideoPlayer = dynamic(() => import("@/components/property/VideoPlayer"), {
+  loading: () => <div className="aspect-video w-full bg-white/5 rounded-lg" />,
+});
+const MortgageCalculator = dynamic(() => import("@/components/property/MortgageCalculator"), {
+  loading: () => <div className="h-[360px] bg-dark-gray rounded-lg border border-white/5" />,
+});
+const ROICalculator = dynamic(() => import("@/components/property/ROICalculator"), {
+  loading: () => <div className="h-[380px] bg-dark-gray rounded-lg border border-white/5" />,
+});
+const ContactForm = dynamic(() => import("@/components/contact/ContactForm"), {
+  loading: () => <div className="h-[420px] bg-white/5 rounded-lg" />,
+});
 
 interface PropertyTypologyDetailClientProps {
   property: any;
@@ -99,6 +111,7 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
   const initialModel =
     typologies.find((t) => t.id === initialParam) || typologies[0];
   const [activeId, setActiveId] = useState<string>(initialModel.id);
+  const [tourActivated, setTourActivated] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialParam && typologies.some((t) => t.id === initialParam)) {
@@ -295,8 +308,10 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
             alt={`${customHeroAlt} — ${activeName}`}
             fill
             priority
+            // @ts-ignore
+            fetchPriority="high"
             sizes="100vw"
-            quality={78}
+            quality={75}
             className="object-cover transition-opacity duration-500"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-black/60" />
@@ -334,7 +349,7 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                     data-hero-active-model="true"
                     className="px-3 py-1 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 bg-black/75 text-luxury-gold border border-luxury-gold/50 rounded-sm"
                   >
-                    <FaLayerGroup className="text-[11px]" /> {activeName}
+                    <FaLayerGroup aria-hidden="true" className="text-[11px]" /> {activeName}
                   </span>
                 </div>
                 <h1 className="text-3xl sm:text-4xl md:text-6xl font-serif font-bold text-white mb-2 shadow-black drop-shadow-lg">
@@ -487,7 +502,7 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                           key={i}
                           className="inline-flex items-center gap-1.5 text-xs text-gray-200 bg-white/5 border border-white/10 px-2.5 py-1 rounded-full"
                         >
-                          <FaCheck className="text-luxury-gold text-[10px]" /> {hl}
+                          <FaCheck aria-hidden="true" className="text-luxury-gold text-[10px]" /> {hl}
                         </span>
                       ))}
                     </div>
@@ -522,7 +537,7 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                 </div>
               )}
               <div className="flex flex-col items-center">
-                <FaRulerCombined className="text-3xl text-luxury-gold mb-2.5" />
+                <FaRulerCombined aria-hidden="true" className="text-3xl text-luxury-gold mb-2.5" />
                 <span className="text-xl font-bold">
                   {Math.round(activeArea)} m²
                 </span>
@@ -532,7 +547,7 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
               </div>
               {hasAnyLot ? (
                 <div className="flex flex-col items-center">
-                  <FaLayerGroup className="text-3xl text-luxury-gold mb-2.5" />
+                  <FaLayerGroup aria-hidden="true" className="text-3xl text-luxury-gold mb-2.5" />
                   <span className="text-xl font-bold">
                     {activeLot > 0 ? `${Math.round(activeLot)} m²` : "—"}
                   </span>
@@ -548,7 +563,7 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                 </div>
               ) : hasAnyDelivery ? (
                 <div className="flex flex-col items-center">
-                  <FaLayerGroup className="text-3xl text-luxury-gold mb-2.5" />
+                  <FaLayerGroup aria-hidden="true" className="text-3xl text-luxury-gold mb-2.5" />
                   <span className="text-lg font-bold leading-snug">
                     {active.delivery_date || "—"}
                   </span>
@@ -582,7 +597,11 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                         <th className="py-3.5 px-3 text-right">{lang === "en" ? "Delivery" : lang === "fr" ? "Livraison" : "Entrega"}</th>
                       ) : null}
                       <th className="py-3.5 px-4 text-right">{lang === "en" ? "From Price" : lang === "fr" ? "À partir de" : "Precio Desde"}</th>
-                      <th className="py-3.5 px-4 text-right"></th>
+                      <th className="py-3.5 px-4 text-right">
+                        <span className="sr-only">
+                          {lang === "en" ? "Action" : lang === "fr" ? "Action" : "Acción"}
+                        </span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/10">
@@ -707,6 +726,11 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                     <VideoPlayer
                       key={activeTourUrl}
                       url={activeTourUrl}
+                      poster={activeHeroImage}
+                      lang={lang}
+                      isVirtualTour
+                      autoLoad={tourActivated}
+                      onActivate={() => setTourActivated(true)}
                       title={lang === "en" ? "360° Virtual Tour" : lang === "fr" ? "Visite Virtuelle 360°" : "Tour Virtual 360°"}
                     />
                   </div>
@@ -819,9 +843,9 @@ function PropertyTypologyDetailInner(props: PropertyTypologyDetailClientProps) {
                   href={waHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-4 w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-lg"
+                  className="mt-4 w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-lg"
                 >
-                  <FaWhatsapp className="text-base" />
+                  <FaWhatsapp aria-hidden="true" className="text-base" />
                   {lang === "en"
                     ? `WhatsApp VIP · ${activeName}`
                     : lang === "fr"

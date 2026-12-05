@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import { useState, useEffect, useId } from "react";
 import { FaChartLine, FaCheckCircle, FaInfoCircle } from "react-icons/fa";
 
 interface ROICalculatorProps {
@@ -45,6 +44,9 @@ export default function ROICalculator({
             : price > 500000
             ? 500
             : 150;
+    const baseId = useId();
+    const nightlyId = `${baseId}-nightly`;
+    const occupancyId = `${baseId}-occupancy`;
     const [nightlyRate, setNightlyRate] = useState(resolvedInitialRate);
     const [occupancy, setOccupancy] = useState(65);
     const [managementFee, setManagementFee] = useState(20);
@@ -92,9 +94,9 @@ export default function ROICalculator({
             <div className="absolute top-0 right-0 w-64 h-64 bg-luxury-gold/5 blur-3xl rounded-full -mr-32 -mt-32 pointer-events-none"></div>
 
             <h2 className="text-2xl font-serif font-bold text-luxury-gold mb-2 uppercase tracking-wider flex items-center gap-3">
-                <FaChartLine /> {dict.title}
+                <FaChartLine aria-hidden="true" /> {dict.title}
             </h2>
-            <p className="text-gray-400 text-sm mb-8 font-light">
+            <p className="text-gray-300 text-sm mb-8 font-light">
                 {dict.description}
             </p>
 
@@ -102,11 +104,12 @@ export default function ROICalculator({
                 {/* Inputs */}
                 <div className="space-y-6">
                     <div>
-                        <label className="block text-gray-400 text-xs uppercase font-bold mb-3 flex justify-between">
+                        <label htmlFor={nightlyId} className="block text-gray-300 text-xs uppercase font-bold mb-3 flex justify-between">
                             <span>{dict.avgNightlyRate}</span>
                             <span data-roi-nightly-value="true" className="text-luxury-gold font-bold">{formatCurrency(nightlyRate)}</span>
                         </label>
                         <input
+                            id={nightlyId}
                             type="range"
                             data-roi-nightly-slider="true"
                             min="50"
@@ -120,11 +123,12 @@ export default function ROICalculator({
                     </div>
 
                     <div>
-                        <label className="block text-gray-400 text-xs uppercase font-bold mb-3 flex justify-between">
+                        <label htmlFor={occupancyId} className="block text-gray-300 text-xs uppercase font-bold mb-3 flex justify-between">
                             <span>{dict.occupancy}</span>
                             <span className="text-luxury-gold font-bold">{occupancy}%</span>
                         </label>
                         <input
+                            id={occupancyId}
                             type="range"
                             min="30"
                             max="95"
@@ -136,49 +140,47 @@ export default function ROICalculator({
                         />
                     </div>
 
-                    <div
-                        className="flex items-center justify-between p-4 bg-black/40 border border-white/5 rounded-lg group cursor-pointer transition-colors hover:border-luxury-gold/30"
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={useConfotur}
+                        className="w-full text-left flex items-center justify-between p-4 bg-black/40 border border-white/10 rounded-lg group cursor-pointer transition-colors hover:border-luxury-gold/30"
                         onClick={() => setUseConfotur(!useConfotur)}
                     >
                         <div className="flex items-center gap-3">
-                            <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${useConfotur ? "border-luxury-gold bg-luxury-gold" : "border-gray-600"}`}>
-                                {useConfotur && <FaCheckCircle className="text-black text-xs" />}
+                            <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${useConfotur ? "border-luxury-gold bg-luxury-gold" : "border-gray-500"}`}>
+                                {useConfotur && <FaCheckCircle aria-hidden="true" className="text-black text-xs" />}
                             </div>
                             <div>
-                                <span className={`text-sm font-bold block ${useConfotur ? "text-luxury-gold" : "text-gray-400"}`}>{dict.confotur}</span>
-                                <span className="text-[10px] text-gray-300 uppercase tracking-tighter font-medium">{dict.confoturNote}</span>
+                                <span className={`text-sm font-bold block ${useConfotur ? "text-luxury-gold" : "text-gray-300"}`}>{dict.confotur}</span>
+                                <span className="text-[11px] text-gray-300 uppercase tracking-tight font-medium">{dict.confoturNote}</span>
                             </div>
                         </div>
-                        <FaInfoCircle className={`transition-colors ${useConfotur ? "text-luxury-gold" : "text-gray-600"}`} />
-                    </div>
+                        <FaInfoCircle aria-hidden="true" className={`transition-colors ${useConfotur ? "text-luxury-gold" : "text-gray-400"}`} />
+                    </button>
                 </div>
 
                 {/* Outcome */}
                 <div className="bg-black/50 p-8 rounded-xl border border-luxury-gold/20 flex flex-col justify-center text-center relative">
                     <div className="mb-6">
-                        <span className="text-gray-400 text-xs uppercase tracking-[0.2em] mb-2 block">{dict.roi}</span>
-                        <motion.div
-                            key={roi}
-                            initial={{ scale: 0.9, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            className="text-5xl md:text-6xl font-bold text-white font-serif"
-                        >
+                        <span className="text-gray-300 text-xs uppercase tracking-[0.2em] mb-2 block">{dict.roi}</span>
+                        <div className="text-5xl md:text-6xl font-bold text-white font-serif transition-all duration-300">
                             {roi.toFixed(1)}%
-                        </motion.div>
+                        </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4 border-t border-white/10 pt-6">
                         <div className="text-left">
-                            <span className="text-[10px] text-gray-300 uppercase block mb-1 font-medium">{dict.annualRevenue}</span>
+                            <span className="text-[11px] text-gray-300 uppercase block mb-1 font-medium">{dict.annualRevenue}</span>
                             <span className="text-lg font-bold text-gray-200">{formatCurrency(annualGross)}</span>
                         </div>
                         <div className="text-right">
-                            <span className="text-[10px] text-gray-300 uppercase block mb-1 font-medium">{dict.netIncome}</span>
+                            <span className="text-[11px] text-gray-300 uppercase block mb-1 font-medium">{dict.netIncome}</span>
                             <span className="text-lg font-bold text-luxury-gold">{formatCurrency(annualNet)}</span>
                         </div>
                     </div>
 
-                    <p className="text-[10px] text-gray-400 mt-6 italic leading-tight font-medium">
+                    <p className="text-xs text-gray-300 mt-6 italic leading-snug font-medium">
                         {dict.disclaimer}
                     </p>
                 </div>

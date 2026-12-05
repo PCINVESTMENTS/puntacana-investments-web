@@ -50,41 +50,49 @@ export default function PropertyGallery({ images, alts, title }: PropertyGallery
         <div className="relative">
             {/* Gallery Grid */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-2 h-[400px] md:h-[600px]">
-                <div
-                    className="md:col-span-2 md:row-span-2 relative h-full cursor-pointer group overflow-hidden"
+                <button
+                    type="button"
+                    aria-label={getAlt(0, "Open full gallery")}
+                    className="md:col-span-2 md:row-span-2 relative h-full cursor-pointer group overflow-hidden text-left"
                     onClick={() => openGallery(0)}
                 >
                     <Image
                         src={images[0]}
                         alt={getAlt(0, "Property Main")}
                         fill
+                        loading="lazy"
+                        quality={65}
                         sizes="(max-width: 768px) 100vw, 50vw"
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
                     />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors"></div>
-                </div>
+                    <span aria-hidden="true" className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                </button>
                 {displayImages.slice(1).map((img, idx) => (
-                    <div
+                    <button
+                        type="button"
                         key={idx}
-                        className="relative h-full cursor-pointer group overflow-hidden hidden md:block"
+                        aria-label={getAlt(idx + 1, `Open gallery image ${idx + 2}`)}
+                        className="relative h-full cursor-pointer group overflow-hidden hidden md:block text-left"
                         onClick={() => openGallery(idx + 1)}
                     >
                         <Image
                             src={img}
                             alt={getAlt(idx + 1, `Property Image ${idx + 2}`)}
                             fill
+                            loading="lazy"
+                            quality={65}
                             sizes="25vw"
                             className="object-cover transition-transform duration-500 group-hover:scale-105"
                         />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors"></div>
+                        <span aria-hidden="true" className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
                         {idx === 3 && remainingCount > 0 && (
-                            <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                            <span className="absolute inset-0 bg-black/65 flex items-center justify-center">
                                 <span className="text-white font-bold text-xl flex items-center gap-2">
                                     <FaImages aria-hidden="true" /> +{remainingCount}
                                 </span>
-                            </div>
+                            </span>
                         )}
-                    </div>
+                    </button>
                 ))}
             </div>
 

@@ -143,9 +143,9 @@ export function Footer({ dict, lang }: FooterProps) {
 
                     {/* Navigation - Column 1 */}
                     <div>
-                        <h3 className="text-white font-bold uppercase tracking-widest mb-6 text-sm border-b border-white/10 pb-2 inline-block">
+                        <h2 className="text-white font-bold uppercase tracking-widest mb-6 text-sm border-b border-white/10 pb-2 inline-block">
                             {exploreTitle}
-                        </h3>
+                        </h2>
                         <ul className="space-y-1 text-sm text-gray-400">
                             {exploreLinks.map((lnk) => (
                                 <li key={lnk.id}>
@@ -159,9 +159,9 @@ export function Footer({ dict, lang }: FooterProps) {
 
                     {/* Navigation - Column 2 */}
                     <div>
-                        <h3 className="text-white font-bold uppercase tracking-widest mb-6 text-sm border-b border-white/10 pb-2 inline-block">
+                        <h2 className="text-white font-bold uppercase tracking-widest mb-6 text-sm border-b border-white/10 pb-2 inline-block">
                             {companyTitle}
-                        </h3>
+                        </h2>
                         <ul className="space-y-1 text-sm text-gray-400">
                             {companyLinks.map((lnk) => (
                                 <li key={lnk.id}>
@@ -177,9 +177,9 @@ export function Footer({ dict, lang }: FooterProps) {
                     <div>
                         {showSocials && socialLinks.length > 0 && (
                             <>
-                                <h3 className="text-white font-bold uppercase tracking-widest mb-6 text-sm border-b border-white/10 pb-2 inline-block">
+                                <h2 className="text-white font-bold uppercase tracking-widest mb-6 text-sm border-b border-white/10 pb-2 inline-block">
                                     {socialsTitle}
-                                </h3>
+                                </h2>
                                 <div className="flex gap-4 mb-8 flex-wrap">
                                     {socialLinks.map(({ id, Icon, url, label }) => (
                                         <a
@@ -199,9 +199,9 @@ export function Footer({ dict, lang }: FooterProps) {
 
                         {showNewsletter && (
                             <>
-                                <h3 className="text-white font-bold uppercase tracking-widest mb-4 text-sm">
+                                <h2 className="text-white font-bold uppercase tracking-widest mb-4 text-sm">
                                     {newsletterTitle}
-                                </h3>
+                                </h2>
 
                                 {state.success ? (
                                     <div className="text-green-400 text-sm animate-fade-in flex items-center gap-2">
