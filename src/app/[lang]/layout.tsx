@@ -114,7 +114,22 @@ export default async function RootLayout({
     fetchOfficialWhatsAppContact(),
     localSandbox ? fetchLocalSandboxCatalog(cleanPreview) : Promise.resolve(null),
   ]);
-  const mergedSiteConfig = { ...(phase8Config || {}), official_whatsapp: officialWhatsApp };
+  const slimServicesItems = Array.isArray(phase8Config?.services?.items)
+    ? phase8Config.services.items.map((s: any) => ({
+        slug: s?.slug,
+        slug_en: s?.slug_en,
+        slug_fr: s?.slug_fr,
+        title: s?.title,
+        order: s?.order,
+        is_active: s?.is_active,
+      }))
+    : undefined;
+  const mergedSiteConfig = {
+    ...(phase8Config?.menu ? { menu: phase8Config.menu } : {}),
+    ...(phase8Config?.footer ? { footer: phase8Config.footer } : {}),
+    ...(slimServicesItems ? { services: { items: slimServicesItems } } : {}),
+    official_whatsapp: officialWhatsApp,
+  };
   const availableFavoriteSlugs = sandboxCatalog
     ? sandboxCatalog.properties
         .map((p: any) =>

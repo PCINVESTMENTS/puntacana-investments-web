@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState, useEffect, useMemo, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Property } from "@/data/properties";
 import { FaBed, FaBath, FaRulerCombined, FaSearch, FaArrowRight, FaExchangeAlt, FaHeart, FaWhatsapp, FaCrown } from "react-icons/fa";
 import { ScrollReveal } from "../ui/ScrollReveal";
@@ -73,6 +72,7 @@ interface PropertyListingsProps {
         type?: string;
         status?: string;
         maxPrice?: string;
+        project?: string;
     };
     lockedStatus?: 'sale' | 'rent';
     exploreLink?: string;
@@ -196,7 +196,7 @@ function CompareToggle({ property, lang }: { property: Property, lang: string })
 
 const EMPTY_LOCATION_PLACEMENTS: Record<string, string[]> = {};
 
-function PropertyListingsContent({
+export default function PropertyListings({
     dict,
     lang,
     locations = [],
@@ -215,10 +215,13 @@ function PropertyListingsContent({
     preserveInitialOrder = false,
     locationPlacements = EMPTY_LOCATION_PLACEMENTS,
 }: PropertyListingsProps) {
-    const searchParams = useSearchParams();
     const l = lang === "en" ? "en" : lang === "fr" ? "fr" : "es";
-    const initialLoc = searchParams.get("location") || initialFilters.location || "all";
-    const initialZone = searchParams.get("zone") || initialFilters.zone || "all";
+    const initialLoc = initialFilters.location || "all";
+    const initialZone = initialFilters.zone || "all";
+    const initialType = initialFilters.type || "all";
+    const initialStatus = lockedStatus || initialFilters.status || (featured ? featuredCategory : "all");
+    const initialMaxPrice = initialFilters.maxPrice || "any";
+    const initialProject = initialFilters.project || null;
 
     const sortByLocationPlacement = (list: Property[], locKey: string) => {
         if (featured || !locKey || locKey === "all") return list;
@@ -234,29 +237,22 @@ function PropertyListingsContent({
         });
     };
 
-    const [filteredProperties, setFilteredProperties] = useState<Property[]>(() => {
-        if (preserveInitialOrder && featured) {
-            return initialData.slice(0, featuredLimit);
-        }
-        if (!featured && ((initialLoc && initialLoc !== "all") || (initialZone && initialZone !== "all"))) {
-            const locFiltered = initialData.filter((p) =>
-                matchesLocationAndZone(p, initialLoc, initialZone)
-            );
-            return sortByLocationPlacement(locFiltered, initialLoc);
-        }
-        return initialData;
-    });
-
-    // Initialize state from URL params if available, else default (or featured defaults)
+    // Initialize state directly from server-resolved initialFilters (zero Suspense SSR bailout)
     const { isFavorite, count: favCount } = useFavorites();
     const [selectedLocation, setSelectedLocation] = useState(initialLoc);
     const [selectedZone, setSelectedZone] = useState(initialZone);
-    const [selectedType, setSelectedType] = useState(searchParams.get("type") || initialFilters.type || "all");
-    const [selectedStatus, setSelectedStatus] = useState(lockedStatus || searchParams.get("status") || initialFilters.status || (featured ? featuredCategory : "all"));
-    const [maxPrice, setMaxPrice] = useState(searchParams.get("maxPrice") || initialFilters.maxPrice || "any");
-    const [isProject, setIsProject] = useState<string | null>(searchParams.get("project") || null);
+    const [selectedType, setSelectedType] = useState(initialType);
+    const [selectedStatus, setSelectedStatus] = useState(initialStatus);
+    const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
+    const [isProject, setIsProject] = useState<string | null>(initialProject);
     const [favoritesOnly, setFavoritesOnly] = useState(false);
     const [selectedTypologyBySlug, setSelectedTypologyBySlug] = useState<Record<string, string>>({});
+    const INITIAL_BATCH = 9;
+    const [visibleCount, setVisibleCount] = useState(INITIAL_BATCH);
+    const loadMoreRef = useRef<HTMLDivElement | null>(null);
+    const prevFiltersKeyRef = useRef(
+        `${initialLoc}|${initialZone}|${initialType}|${initialStatus}|${initialMaxPrice}|${initialProject ?? ""}`
+    );
 
     const zoneCounts = useMemo(
         () => (featured ? {} : computeLocationZoneCounts(initialData)),
@@ -277,33 +273,40 @@ function PropertyListingsContent({
         setSelectedZone("all");
     };
 
-    // Sync with URL changes
+    // Sync state cleanly when server-provided initialFilters change via App Router navigation
     useEffect(() => {
-        if (!featured) {
-            const loc = searchParams.get("location");
-            const zone = searchParams.get("zone");
-            const type = searchParams.get("type");
-            const status = searchParams.get("status");
-            const price = searchParams.get("maxPrice");
-            const project = searchParams.get("project");
-
-            if (loc) setSelectedLocation(loc);
-            if (zone) setSelectedZone(zone);
-            if (type) setSelectedType(type);
-            if (!lockedStatus && status) setSelectedStatus(status);
-            if (price) setMaxPrice(price);
-            setIsProject(project);
-
-            // Scroll to top of the page smoothly when filters change via URL
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (featured) return;
+        const nextKey = `${initialLoc}|${initialZone}|${initialType}|${initialStatus}|${initialMaxPrice}|${initialProject ?? ""}`;
+        if (nextKey === prevFiltersKeyRef.current) return;
+        prevFiltersKeyRef.current = nextKey;
+        setSelectedLocation(initialLoc);
+        setSelectedZone(initialZone);
+        setSelectedType(initialType);
+        setSelectedStatus(initialStatus);
+        setMaxPrice(initialMaxPrice);
+        setIsProject(initialProject);
+        setVisibleCount(INITIAL_BATCH);
+        if (typeof window !== "undefined") {
+            window.scrollTo({ top: 0, behavior: "smooth" });
         }
-    }, [searchParams, featured, lockedStatus]);
+    }, [featured, initialLoc, initialZone, initialType, initialStatus, initialMaxPrice, initialProject]);
 
-    // Filter Logic
-    useEffect(() => {
+    // Synchronous SSR-safe filter computation (avoids hydration flash & extra render pass)
+    const locationPlacementsKey = JSON.stringify(locationPlacements);
+    const filteredProperties = useMemo(() => {
+        if (preserveInitialOrder && featured) {
+            return initialData.slice(0, featuredLimit);
+        }
+        if (showFeaturedOnly) {
+            return initialData.filter(p => p.featured === true).slice(0, featuredLimit);
+        }
+        if (featured) {
+            return initialData.filter(p => p.status === featuredCategory).slice(0, featuredLimit);
+        }
+
         let filtered = initialData.filter((p) => {
             const matchLoc = matchesLocationAndZone(p, selectedLocation, selectedZone);
-            const matchType = selectedType === "all" || 
+            const matchType = selectedType === "all" ||
                               p.type === selectedType ||
                               (selectedType === "land-beach" && p.type === "land" && isBeachfrontLand(p));
             const matchStatus = selectedStatus === "all" || p.status === selectedStatus;
@@ -318,34 +321,53 @@ function PropertyListingsContent({
                     ? p.price === 0 || candidatePrices.some((pr) => pr >= 1000000)
                     : candidatePrices.some((pr) => pr <= parseInt(maxPrice));
 
-            // Project logic: preConstruction/preLaunch define a "project"
             const isP = p.preConstruction || p.preLaunch;
             const matchProject = (isProject === null || isProject === "all") ? true : (isProject === "true" ? isP : !isP);
 
             return matchLoc && matchType && matchStatus && matchPrice && matchProject;
         });
 
-        if (preserveInitialOrder && featured) {
-            filtered = initialData.slice(0, featuredLimit);
-        } else if (showFeaturedOnly) {
-            filtered = initialData.filter(p => p.featured === true).slice(0, featuredLimit);
-        } else if (featured) {
-            filtered = initialData.filter(p => p.status === featuredCategory).slice(0, featuredLimit);
-        } else {
-            if (selectedLocation !== "all") {
-                filtered = sortByLocationPlacement(filtered, selectedLocation);
-            }
-            if (favoritesOnly) {
-                filtered = filtered.filter((p) => {
-                    const slugVal = typeof p.slug === "object" && p.slug !== null ? (p.slug as any).current : p.slug;
-                    return isFavorite(slugVal || p.id);
-                });
-            }
+        if (selectedLocation !== "all") {
+            filtered = sortByLocationPlacement(filtered, selectedLocation);
         }
-
-        setFilteredProperties(filtered);
+        if (favoritesOnly) {
+            filtered = filtered.filter((p) => {
+                const slugVal = typeof p.slug === "object" && p.slug !== null ? (p.slug as any).current : p.slug;
+                return isFavorite(slugVal || p.id);
+            });
+        }
+        return filtered;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedLocation, selectedZone, selectedType, selectedStatus, maxPrice, isProject, favoritesOnly, favCount, featured, featuredCategory, featuredLimit, initialData, preserveInitialOrder, showFeaturedOnly, JSON.stringify(locationPlacements)]);
+    }, [selectedLocation, selectedZone, selectedType, selectedStatus, maxPrice, isProject, favoritesOnly, favCount, featured, featuredCategory, featuredLimit, initialData, preserveInitialOrder, showFeaturedOnly, locationPlacementsKey]);
+
+    // Reset visible batch when interactive catalog filters change
+    useEffect(() => {
+        if (!featured) {
+            setVisibleCount(INITIAL_BATCH);
+        }
+    }, [featured, selectedLocation, selectedZone, selectedType, selectedStatus, maxPrice, isProject, favoritesOnly]);
+
+    const displayedProperties = featured
+        ? filteredProperties
+        : filteredProperties.slice(0, visibleCount);
+    const hasMoreProperties = !featured && visibleCount < filteredProperties.length;
+
+    // Seamless infinite reveal as user scrolls down /properties (keeps initial DOM light & TBT 0ms)
+    useEffect(() => {
+        if (!hasMoreProperties) return;
+        const el = loadMoreRef.current;
+        if (!el || typeof IntersectionObserver === "undefined") return;
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setVisibleCount((prev) => Math.min(prev + 12, filteredProperties.length));
+                }
+            },
+            { rootMargin: "500px 0px" }
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [hasMoreProperties, filteredProperties.length]);
 
     const formatPrice = (price: number) => {
         return new Intl.NumberFormat("en-US", {
@@ -496,20 +518,34 @@ function PropertyListingsContent({
             <section id={sectionId} className={`bg-primary-black ${featured ? 'py-6 md:py-12' : 'py-8 md:py-14'}`}>
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     {!hideSectionHeader && (
+                        isH1 ? (
+                            <div className="text-center mb-10 md:mb-12">
+                                <span className="text-luxury-gold uppercase tracking-[0.2em] text-sm font-semibold">
+                                    {dict.subtitle}
+                                </span>
+                                <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mt-3 mb-5 font-serif">
+                                    {sectionTitle || (featured && dict.featuredProperties ? dict.featuredProperties : dict.title)}
+                                </h1>
+                                <div className="h-1 w-24 bg-luxury-gold mx-auto"></div>
+                                {!featured && (
+                                    <p className="text-neutral-gray mt-5 max-w-2xl mx-auto text-sm sm:text-base">
+                                        {l === 'en'
+                                            ? `Showing ${filteredProperties.length} ${filteredProperties.length === 1 ? 'property' : 'properties'}${activeZoneDisplayName ? ` in ${activeZoneDisplayName}` : ''}`
+                                            : l === 'fr'
+                                            ? `Affichage de ${filteredProperties.length} ${filteredProperties.length === 1 ? 'propriété' : 'propriétés'}${activeZoneDisplayName ? ` à ${activeZoneDisplayName}` : ''}`
+                                            : `Mostrando ${filteredProperties.length} ${filteredProperties.length === 1 ? 'propiedad' : 'propiedades'}${activeZoneDisplayName ? ` en ${activeZoneDisplayName}` : ''}`}
+                                    </p>
+                                )}
+                            </div>
+                        ) : (
                         <ScrollReveal width="100%">
                             <div className="text-center mb-10 md:mb-12">
                                 <span className="text-luxury-gold uppercase tracking-[0.2em] text-sm font-semibold">
                                     {dict.subtitle}
                                 </span>
-                                {isH1 ? (
-                                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mt-3 mb-5 font-serif">
-                                        {sectionTitle || (featured && dict.featuredProperties ? dict.featuredProperties : dict.title)}
-                                    </h1>
-                                ) : (
-                                    <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mt-3 mb-5 font-serif">
-                                        {sectionTitle || (featured && dict.featuredProperties ? dict.featuredProperties : dict.title)}
-                                    </h2>
-                                )}
+                                <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mt-3 mb-5 font-serif">
+                                    {sectionTitle || (featured && dict.featuredProperties ? dict.featuredProperties : dict.title)}
+                                </h2>
                                 <div className="h-1 w-24 bg-luxury-gold mx-auto"></div>
                                 {!featured && (
                                     <p className="text-neutral-gray mt-5 max-w-2xl mx-auto text-sm sm:text-base">
@@ -522,6 +558,7 @@ function PropertyListingsContent({
                                 )}
                             </div>
                         </ScrollReveal>
+                        )
                     )}
 
                     {/* Quick Category Tabs - Hide if featured (includes any custom dynamic locations added in Fase 5 Gestor Web) */}
@@ -722,7 +759,7 @@ function PropertyListingsContent({
                                 )}
                             </div>
                         ) : (
-                            filteredProperties.map((prop, index) => {
+                            displayedProperties.map((prop, index) => {
                                 const propSlug = typeof prop.slug === 'object' && prop.slug !== null ? (prop.slug as any).current : prop.slug;
                                 const typologies = getPropertyTypologies(prop);
                                 const hasMultiTypology = typologies.length >= 2;
@@ -757,9 +794,9 @@ function PropertyListingsContent({
                                     ? `/${lang}/properties/${propSlug}?modelo=${encodeURIComponent(activeTypology.id)}`
                                     : `/${lang}/properties/${propSlug}`;
 
-                                return (
-                                <ScrollReveal key={propSlug || prop.id} delay={index * 0.1} priority={index < 3}>
+                                const cardElement = (
                                     <div
+                                        key={!featured ? (propSlug || prop.id) : undefined}
                                         data-property-card={propSlug}
                                         data-active-typology={activeTypology ? activeTypology.id : undefined}
                                         className="group bg-dark-gray border border-white/5 hover:border-luxury-gold/50 transition-all duration-500 overflow-hidden relative flex flex-col h-full shadow-xl"
@@ -769,7 +806,7 @@ function PropertyListingsContent({
                                                 key={`${propSlug}-${activeTypology ? activeTypology.id : 'base'}`}
                                                 images={effectiveImages}
                                                 title={getLocalizedTitle(prop, lang)}
-                                                priority={false}
+                                                priority={!featured && index === 0}
                                             />
                                             <div className="absolute top-4 left-2 right-2 md:left-4 md:right-4 flex justify-between items-start gap-2 z-10 pointer-events-none">
                                                 <div className="bg-black/80 text-white px-2 md:px-4 py-1 text-[10px] md:text-xs uppercase tracking-wider border-l-2 border-luxury-gold truncate min-w-0">
@@ -1017,11 +1054,35 @@ function PropertyListingsContent({
                                             </Link>
                                         </div>
                                     </div>
-                                </ScrollReveal>
+                                );
+
+                                return featured ? (
+                                    <ScrollReveal key={propSlug || prop.id} delay={index * 0.1} priority={index < 3}>
+                                        {cardElement}
+                                    </ScrollReveal>
+                                ) : (
+                                    cardElement
                                 );
                             })
                         )}
                     </div>
+
+                    {/* Progressive Reveal Sentinel + Button for Full Catalog */}
+                    {hasMoreProperties && (
+                        <div ref={loadMoreRef} className="mt-12 text-center">
+                            <button
+                                type="button"
+                                onClick={() => setVisibleCount((prev) => Math.min(prev + 12, filteredProperties.length))}
+                                className="inline-block border border-luxury-gold/60 bg-black/60 text-luxury-gold font-bold py-3.5 px-8 rounded-sm hover:bg-luxury-gold hover:text-black transition-colors uppercase tracking-widest text-xs sm:text-sm cursor-pointer"
+                            >
+                                {l === 'en'
+                                    ? `Load more properties (${filteredProperties.length - visibleCount} remaining)`
+                                    : l === 'fr'
+                                    ? `Voir plus de propriétés (${filteredProperties.length - visibleCount} restantes)`
+                                    : `Ver más propiedades (${filteredProperties.length - visibleCount} restantes)`}
+                            </button>
+                        </div>
+                    )}
 
                     {/* Explore More Button for Featured View */}
                     {featured && (
@@ -1037,13 +1098,5 @@ function PropertyListingsContent({
                 </div >
             </section >
         </>
-    );
-}
-
-export default function PropertyListings(props: PropertyListingsProps) {
-    return (
-        <Suspense fallback={<div className="w-full min-h-[150vh] bg-primary-black"></div>}>
-            <PropertyListingsContent {...props} />
-        </Suspense>
     );
 }

@@ -61,9 +61,9 @@ export default function PropertyCardCarousel({ images, title, priority = false }
                             src={srcImage}
                             alt={`${title} - Image ${idx + 1}`}
                             fill
-                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                            sizes="(max-width: 640px) 384px, (max-width: 1024px) 50vw, 384px"
                             className="object-cover grayscale-[20%] group-hover:grayscale-0 transition-all duration-700"
-                            quality={50}
+                            quality={55}
                             priority={idx === 0 && priority}
                             loading={idx === 0 && priority ? undefined : "lazy"}
                             {...(idx === 0 && priority ? { fetchPriority: "high" } : {})}
@@ -94,13 +94,13 @@ export default function PropertyCardCarousel({ images, title, priority = false }
                 </>
             )}
 
-            {/* Dots Indicator */}
+            {/* Dots Indicator (capped to 5 dots to keep DOM light) */}
             {images.length > 1 && (
                 <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex gap-1.5" aria-hidden="true">
-                    {images.map((_, idx) => (
+                    {images.slice(0, 5).map((_, idx) => (
                         <div
                             key={idx}
-                            className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${idx === currentIndex ? "bg-luxury-gold w-4" : "bg-white/40"
+                            className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${idx === currentIndex % Math.min(images.length, 5) ? "bg-luxury-gold w-4" : "bg-white/40"
                                 }`}
                         />
                     ))}

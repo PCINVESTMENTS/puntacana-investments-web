@@ -2,7 +2,6 @@
 
 import { useState, ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
 import { FaChevronDown, FaChevronUp } from 'react-icons/fa';
 
 interface ReadMoreProps {
@@ -34,30 +33,21 @@ export default function ReadMore({ preview, children, moreText, lessText }: Read
             </div>
 
             {/* Contenido Expandible */}
-            <AnimatePresence initial={false}>
-                {isExpanded && (
-                    <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.4, ease: "easeInOut" }}
-                        className="overflow-hidden"
-                    >
-                        <div className="pb-6">
-                            {children}
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            {isExpanded && (
+                <div className="pb-6 transition-opacity duration-300">
+                    {children}
+                </div>
+            )}
 
             {/* Botón de Acción */}
             <button
                 type="button"
+                aria-expanded={isExpanded}
                 onClick={() => setIsExpanded(!isExpanded)}
-                className="inline-flex items-center gap-2 text-luxury-gold hover:text-white font-bold uppercase tracking-widest text-xs md:text-sm transition-colors mt-2"
+                className="inline-flex items-center gap-2 text-luxury-gold hover:text-white font-bold uppercase tracking-widest text-xs md:text-sm transition-colors mt-2 cursor-pointer"
             >
                 {isExpanded ? resolvedLessText : resolvedMoreText}
-                {isExpanded ? <FaChevronUp /> : <FaChevronDown />}
+                {isExpanded ? <FaChevronUp aria-hidden="true" /> : <FaChevronDown aria-hidden="true" />}
             </button>
         </div>
     );

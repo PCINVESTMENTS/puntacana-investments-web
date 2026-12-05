@@ -122,32 +122,40 @@ export default function HeroCarousel({ featuredImages, altText, showSlideBadge =
                 {showSlideBadge && activeSlide?.slug && activeSlide?.title && (
                     <div
                         data-hero-slide-badge="true"
-                        className="pointer-events-auto inline-flex items-center gap-3 bg-black/75 backdrop-blur-md border border-luxury-gold/50 px-4 py-2 rounded-full shadow-2xl max-w-[92vw]"
+                        className="pointer-events-auto inline-flex items-center gap-2 sm:gap-3 bg-black/75 backdrop-blur-md border border-luxury-gold/50 px-3 sm:px-4 py-1.5 rounded-full shadow-2xl max-w-[94vw]"
                     >
                         <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-luxury-gold shrink-0">
                             #{currentImageIndex + 1}
                         </span>
                         <Link
                             href={`/${activeSlide.lang || "es"}/properties/${activeSlide.slug}`}
-                            className="text-xs font-semibold text-white hover:text-luxury-gold transition-colors truncate"
+                            className="text-xs font-semibold text-white hover:text-luxury-gold transition-colors truncate min-w-0"
                         >
                             {activeSlide.title}
                         </Link>
                         {featuredImages.length > 1 && (
-                            <div className="flex items-center gap-1.5 pl-2 border-l border-white/20 shrink-0">
+                            <div className="flex items-center gap-0 pl-1.5 border-l border-white/20 shrink-0">
                                 {featuredImages.slice(0, 6).map((s, i) => (
                                     <button
                                         key={`${s.id}-${i}`}
                                         type="button"
                                         aria-label={`Slide ${i + 1}`}
+                                        aria-current={i === currentImageIndex ? "true" : undefined}
                                         onClick={() => {
                                             setRenderedIndexes((prev) => (prev.includes(i) ? prev : [...prev, i]));
                                             setCurrentImageIndex(i);
                                         }}
-                                        className={`w-2 h-2 rounded-full transition-all cursor-pointer ${
-                                            i === currentImageIndex ? "bg-luxury-gold w-4" : "bg-white/40 hover:bg-white/80"
-                                        }`}
-                                    />
+                                        className="group inline-flex items-center justify-center w-6 h-6 min-w-[24px] min-h-[24px] rounded-full cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-luxury-gold"
+                                    >
+                                        <span
+                                            aria-hidden="true"
+                                            className={`block h-2 rounded-full transition-all ${
+                                                i === currentImageIndex
+                                                    ? "bg-luxury-gold w-4"
+                                                    : "bg-white/40 group-hover:bg-white/80 w-2"
+                                            }`}
+                                        />
+                                    </button>
                                 ))}
                             </div>
                         )}

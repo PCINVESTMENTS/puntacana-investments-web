@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useMemo, Suspense } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { FaSearch } from "react-icons/fa";
 import {
     getGroupedSubzonesForDestination,
@@ -38,24 +38,29 @@ interface PropertyFilterBarProps {
     zoneCounts?: Record<string, number>;
 }
 
-function PropertyFilterBarContent({ dict, locations, lang, zoneCounts = {} }: PropertyFilterBarProps) {
+export default function PropertyFilterBar({ dict, locations, lang, zoneCounts = {} }: PropertyFilterBarProps) {
     const router = useRouter();
-    const searchParams = useSearchParams();
     const l = lang === "en" ? "en" : lang === "fr" ? "fr" : "es";
 
-    // Initialize state from URL or defaults
-    const [selectedLocation, setSelectedLocation] = useState(searchParams.get("location") || "all");
-    const [selectedZone, setSelectedZone] = useState(searchParams.get("zone") || "all");
-    const [selectedType, setSelectedType] = useState(searchParams.get("type") || "all");
-    const [maxPrice, setMaxPrice] = useState(searchParams.get("maxPrice") || "any");
+    // Initialize state cleanly for instant SSR with zero Suspense fallback CLS
+    const [selectedLocation, setSelectedLocation] = useState("all");
+    const [selectedZone, setSelectedZone] = useState("all");
+    const [selectedType, setSelectedType] = useState("all");
+    const [maxPrice, setMaxPrice] = useState("any");
 
-    // Sync state if URL changes externally
+    // Sync state if URL query params are present on mount
     useEffect(() => {
-        setSelectedLocation(searchParams.get("location") || "all");
-        setSelectedZone(searchParams.get("zone") || "all");
-        setSelectedType(searchParams.get("type") || "all");
-        setMaxPrice(searchParams.get("maxPrice") || "any");
-    }, [searchParams]);
+        if (typeof window === "undefined" || !window.location.search) return;
+        const sp = new URLSearchParams(window.location.search);
+        const loc = sp.get("location");
+        const zone = sp.get("zone");
+        const type = sp.get("type");
+        const price = sp.get("maxPrice");
+        if (loc) setSelectedLocation(loc);
+        if (zone) setSelectedZone(zone);
+        if (type) setSelectedType(type);
+        if (price) setMaxPrice(price);
+    }, []);
 
     const groupedSubzones = useMemo(
         () => getGroupedSubzonesForDestination(selectedLocation, l),
@@ -70,7 +75,8 @@ function PropertyFilterBarContent({ dict, locations, lang, zoneCounts = {} }: Pr
 
     const handleSearch = () => {
         const params = new URLSearchParams();
-        const currentStatus = searchParams.get("status");
+        const currentStatus =
+            typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("status") : null;
         if (currentStatus) params.set("status", currentStatus);
 
         const hasExtraFilters =
@@ -228,13 +234,5 @@ function PropertyFilterBarContent({ dict, locations, lang, zoneCounts = {} }: Pr
                 </div>
             </div>
         </div>
-    );
-}
-
-export default function PropertyFilterBar(props: PropertyFilterBarProps) {
-    return (
-        <Suspense fallback={<div className="h-32 bg-dark-gray shadow-2xl border-t-4 border-luxury-gold max-w-7xl mx-auto -mt-32"></div>}>
-            <PropertyFilterBarContent {...props} />
-        </Suspense>
     );
 }

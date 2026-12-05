@@ -29,6 +29,7 @@ import {
   getSubzonesForDestination,
   matchesLocationAndZone,
 } from "@/lib/locationTaxonomy";
+import { stripCatalogProperties } from "@/lib/stripCatalogProperty";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +39,10 @@ async function loadCatalogProperties(
   properties: Property[];
   wm: Awaited<ReturnType<typeof fetchLocalSandboxWebManager>>;
 }> {
-  const sandboxData = await fetchLocalSandboxCatalog(cleanPreview);
-  const wm = await fetchLocalSandboxWebManager(cleanPreview);
+  const [sandboxData, wm] = await Promise.all([
+    fetchLocalSandboxCatalog(cleanPreview),
+    fetchLocalSandboxWebManager(cleanPreview),
+  ]);
   if (sandboxData) {
     const sorted = [...sandboxData.properties].sort(
       (a, b) => (a.catalog_position ?? 999999) - (b.catalog_position ?? 999999)
@@ -278,7 +281,7 @@ export default async function LocationDetailPage({
   };
 
   return (
-    <main className="min-h-screen bg-primary-black text-white">
+    <div className="min-h-screen bg-primary-black text-white">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -290,6 +293,7 @@ export default async function LocationDetailPage({
         propertyTypes={dict.properties.types}
       />
 
+      <main>
       {/* Luxury SEO Header & Crawlable Breadcrumbs + Subzone Links */}
       <section className="pt-28 pb-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <nav
@@ -397,10 +401,11 @@ export default async function LocationDetailPage({
           location: selectedLocation,
           zone: selectedZone,
         }}
-        initialData={properties}
+        initialData={stripCatalogProperties(properties, l)}
       />
+      </main>
 
       <Footer dict={dict} lang={l} />
-    </main>
+    </div>
   );
 }

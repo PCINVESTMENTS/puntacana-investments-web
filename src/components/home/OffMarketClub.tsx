@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { FaLock, FaUserSecret, FaGem } from "react-icons/fa";
 import Image from "next/image";
 import Link from "next/link";
@@ -21,19 +20,16 @@ export default function OffMarketClub({ lang }: { lang: string }) {
                             src="/images/og-home-luxury.webp"
                             alt="Luxury Interior"
                             fill
+                            sizes="(max-width: 1024px) 100vw, 50vw"
                             quality={50}
                             className="object-cover opacity-60 grayscale-[40%]"
                         />
                         <div className="absolute inset-0 bg-gradient-to-r from-dark-gray/90 to-transparent"></div>
                         <div className="absolute inset-0 flex flex-col justify-center p-6 lg:p-12">
-                            <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                className="mb-6 flex items-center gap-3"
-                            >
+                            <div className="mb-6 flex items-center gap-3">
                                 <div className="h-px w-8 bg-luxury-gold"></div>
                                 <span className="text-luxury-gold uppercase tracking-[0.3em] text-xs font-bold leading-none">VIP Access</span>
-                            </motion.div>
+                            </div>
                             <h2 className="text-4xl md:text-5xl font-serif font-bold text-white mb-6 leading-tight">
                                 {lang === "en" ? "Off-Market Investment Club" : lang === "fr" ? "Club d'Investisseurs Off-Market" : "Club de Inversores Off-Market"}
                             </h2>
@@ -58,11 +54,7 @@ export default function OffMarketClub({ lang }: { lang: string }) {
 
                     {/* Action Side */}
                     <div className="lg:w-1/2 p-6 lg:p-12 bg-black/70 flex flex-col justify-center items-center text-center">
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            whileInView={{ opacity: 1, scale: 1 }}
-                            className="w-full max-w-sm mx-auto"
-                        >
+                        <div className="w-full max-w-sm mx-auto">
                             <div className="mb-8">
                                 <div className="w-16 h-16 bg-luxury-gold/10 rounded-full flex items-center justify-center text-luxury-gold text-2xl mx-auto mb-6">
                                     <FaUserSecret aria-hidden="true" />
@@ -84,7 +76,7 @@ export default function OffMarketClub({ lang }: { lang: string }) {
                             <p className="text-[10px] text-gray-400 text-center uppercase tracking-widest mt-6">
                                 {lang === "en" ? "Institutional Verification Required. 100% Confidential." : lang === "fr" ? "Vérification Institutionnelle Requise. 100% Confidentiel." : "Verificación Institucional Requerida. 100% Confidencial."}
                             </p>
-                        </motion.div>
+                        </div>
                     </div>
 
                 </div>

@@ -80,7 +80,7 @@ export default function AIAssistantLauncher({ lang }: { lang: string }) {
           height={64}
           quality={65}
           sizes="64px"
-          loading="lazy"
+          loading="eager"
           className="w-full h-full rounded-full object-cover"
         />
         <span

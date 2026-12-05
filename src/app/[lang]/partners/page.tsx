@@ -145,7 +145,7 @@ export default async function PartnersPage({ params }: { params: Promise<{ lang:
         : baseT;
 
     return (
-        <main className="min-h-screen bg-primary-black text-white selection:bg-luxury-gold selection:text-black">
+        <div className="min-h-screen bg-primary-black text-white selection:bg-luxury-gold selection:text-black">
             <Navbar 
                 dict={dict.nav} 
                 lang={lang} 
@@ -154,6 +154,7 @@ export default async function PartnersPage({ params }: { params: Promise<{ lang:
                 propertyTypes={dict.properties?.types || {}} 
             />
 
+            <main>
             {/* Hero Section */}
             <section className="relative pt-32 pb-8 md:pt-40 md:pb-12 px-4 sm:px-6 lg:px-8 overflow-hidden bg-black">
                 <div className="absolute inset-0 bg-gradient-to-b from-primary-black via-zinc-900 to-primary-black opacity-90 z-0"></div>
@@ -269,8 +270,9 @@ export default async function PartnersPage({ params }: { params: Promise<{ lang:
                     )}
                 </div>
             </section>
+            </main>
 
             <Footer dict={dict} lang={lang} />
-        </main>
+        </div>
     );
 }

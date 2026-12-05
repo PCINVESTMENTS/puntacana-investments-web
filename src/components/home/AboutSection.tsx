@@ -57,8 +57,8 @@ export function AboutSection({ dict }: AboutSectionProps) {
                                     fill
                                     unoptimized={ceoImage.startsWith("http://127.0.0.1")}
                                     quality={60}
-                                    sizes="(max-width: 1024px) 100vw, 50vw"
-                                    loading="lazy"
+                                    sizes="(max-width: 768px) 384px, (max-width: 1024px) 50vw, 480px"
+                                    loading="eager"
                                     className="object-cover hover:scale-105 transition-transform duration-700"
                                 />
 

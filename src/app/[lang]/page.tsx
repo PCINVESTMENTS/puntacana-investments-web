@@ -17,7 +17,9 @@ const SellWithUsSection = nextDynamic(() => import("@/components/home/SellWithUs
 const FlyAndBuySection = nextDynamic(() => import("@/components/home/FlyAndBuySection"));
 const FutureProjectsSection = nextDynamic(() => import("@/components/home/FutureProjectsSection"));
 const LocationsSection = nextDynamic(() => import("@/components/home/LocationsSection").then(mod => mod.LocationsSection));
-const AboutSection = nextDynamic(() => import("@/components/home/AboutSection").then(mod => mod.AboutSection));
+import { AboutSection } from "@/components/home/AboutSection";
+import { stripCatalogProperties } from "@/lib/stripCatalogProperty";
+
 const ContactSection = nextDynamic(() => import("@/components/home/ContactSection").then(mod => mod.ContactSection));
 const Footer = nextDynamic(() => import("@/components/layout/Footer").then(mod => mod.Footer));
 
@@ -103,9 +105,17 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: 'es
 export default async function Home({ params }: { params: Promise<{ lang: 'es' | 'en' | 'fr' }> }) {
 
   const { lang } = await params;
-  const dict = await getDictionary(lang);
+  const [dict, cleanPreview] = await Promise.all([
+    getDictionary(lang),
+    getCleanPreviewFlags(),
+  ]);
 
-  const sandboxData = await fetchLocalSandboxCatalog();
+  const [sandboxData, webManager, phase7Data, phase8Data] = await Promise.all([
+    fetchLocalSandboxCatalog(cleanPreview),
+    fetchLocalSandboxWebManager(cleanPreview),
+    fetchLocalSandboxPhase7(cleanPreview),
+    fetchLocalSandboxPhase8(cleanPreview),
+  ]);
 
   let properties: Property[];
   let strippedPosts: BlogPost[];
@@ -205,13 +215,7 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
     };
   });
 
-  // Fase 5, Fase 7 & Fase 8 Local overrides (instant 0ms reflection in sandbox mode; defaults match production 100%)
-  const cleanPreview = await getCleanPreviewFlags();
-  const [webManager, phase7Data, phase8Data] = await Promise.all([
-    fetchLocalSandboxWebManager(cleanPreview),
-    fetchLocalSandboxPhase7(cleanPreview),
-    fetchLocalSandboxPhase8(cleanPreview),
-  ]);
+  // Fase 5, Fase 7 & Fase 8 Local overrides (resolved in parallel above)
   const wmHero = webManager?.homepage?.hero;
   const wmLocSec = webManager?.homepage?.locations_section;
   const secVis = webManager?.homepage?.sections_visibility || {};
@@ -395,22 +399,8 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
         ...curatedHeroSlides,
       ];
 
-  // Perform server-side filtering to prevent sending the entire dataset to client components
-  // Also strip heavy data arrays (like 50-image galleries) to drastically reduce Server-to-Client JSON payload (improves FCP & LCP)
-  const stripPayload = (props: Property[]) => props.map(p => ({
-    ...p,
-    description: {
-       es: p.description?.es?.substring(0, 200) || "",
-       en: p.description?.en?.substring(0, 200) || "",
-       fr: p.description?.fr?.substring(0, 200) || ""
-    },
-    gallery: p.gallery?.slice(0, 4) || [],
-    rawGallery: p.rawGallery?.slice(0, 4) || [],
-    features: { es: [], en: [], fr: [] },
-    constructionStages: [],
-    detailedSections: [],
-    seo: null
-  } as unknown as Property));
+  // Perform server-side filtering and strip heavy detail-only fields to minimize RSC HTML payload
+  const stripPayload = (props: Property[]) => stripCatalogProperties(props, lang);
 
   const nonLandProperties = properties.filter(p => p.type !== "land");
 
@@ -657,15 +647,17 @@ export default async function Home({ params }: { params: Promise<{ lang: 'es' | 
   };
 
   return (
-    <main className="min-h-screen">
+    <div className="min-h-screen">
       <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
       <Navbar dict={dict.nav} lang={lang} servicesList={effectiveServicesDict.items} propertyTypes={dict.properties.types} />
-      <Hero dict={effectiveHeroDict} featuredImages={featuredImages} showSlideBadge={heroSliderCustom} />
-      {sectionsOrder.map((secKey) => renderHomeSection(secKey))}
+      <main>
+        <Hero dict={effectiveHeroDict} featuredImages={featuredImages} showSlideBadge={heroSliderCustom} />
+        {sectionsOrder.map((secKey) => renderHomeSection(secKey))}
+      </main>
       <Footer dict={dict} lang={lang} />
-    </main>
+    </div>
   );
 }

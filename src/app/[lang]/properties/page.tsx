@@ -19,6 +19,7 @@ import {
     getOpenGraphLocales,
 } from "@/lib/seoInternational";
 import { buildLocationSeoBundle } from "@/lib/locationTaxonomy";
+import { stripCatalogProperties } from "@/lib/stripCatalogProperty";
 
 // Instant real-time reflection in local sandbox mode
 export const dynamic = "force-dynamic";
@@ -116,19 +117,25 @@ export default async function PropertiesPage({
     const resolvedSearchParams = await searchParams;
     const dict = await getDictionary(lang);
 
-    // Local Isolated Properties Sandbox Override (active ONLY when LOCAL_PROPERTIES_SANDBOX_URL is set)
+    // Local Isolated Properties Sandbox / CRM V2 Production Catalog (fetched in parallel)
     const cleanPreview = await getCleanPreviewFlags();
-    const sandboxData = await fetchLocalSandboxCatalog(cleanPreview);
+    const [sandboxData, wm] = await Promise.all([
+        fetchLocalSandboxCatalog(cleanPreview),
+        fetchLocalSandboxWebManager(cleanPreview),
+    ]);
     if (sandboxData) {
-        const wm = await fetchLocalSandboxWebManager(cleanPreview);
-        const properties = [...sandboxData.properties].sort(
-            (a, b) => (a.catalog_position ?? 999999) - (b.catalog_position ?? 999999)
+        const properties = stripCatalogProperties(
+            [...sandboxData.properties].sort(
+                (a, b) => (a.catalog_position ?? 999999) - (b.catalog_position ?? 999999)
+            ) as unknown as Property[],
+            lang
         );
         const statusParam = typeof resolvedSearchParams?.status === 'string' ? resolvedSearchParams.status : undefined;
         const locationParam = typeof resolvedSearchParams?.location === 'string' ? resolvedSearchParams.location : undefined;
         const zoneParam = typeof resolvedSearchParams?.zone === 'string' ? resolvedSearchParams.zone : undefined;
         const typeParam = typeof resolvedSearchParams?.type === 'string' ? resolvedSearchParams.type : undefined;
         const maxPriceParam = typeof resolvedSearchParams?.maxPrice === 'string' ? resolvedSearchParams.maxPrice : undefined;
+        const projectParam = typeof resolvedSearchParams?.project === 'string' ? resolvedSearchParams.project : undefined;
         const catalogSectionTitle = lang === "en"
             ? "Punta Cana Real Estate Portfolio | Properties for Sale & Rent"
             : lang === "fr"
@@ -136,14 +143,14 @@ export default async function PropertiesPage({
             : "Catálogo Inmobiliario en Punta Cana | Propiedades en Venta y Alquiler";
 
         return (
-            <main className="min-h-screen bg-primary-black">
+            <div className="min-h-screen bg-primary-black">
                 <Navbar
                     dict={dict.nav}
                     lang={lang}
                     servicesList={dict.sections.services.items}
                     propertyTypes={dict.properties.types}
                 />
-                <div className="pt-20">
+                <main className="pt-20">
                     <PropertyListings
                         isH1={true}
                         sectionTitle={catalogSectionTitle}
@@ -160,13 +167,14 @@ export default async function PropertiesPage({
                             location: locationParam,
                             zone: zoneParam,
                             type: typeParam,
-                            maxPrice: maxPriceParam
+                            maxPrice: maxPriceParam,
+                            project: projectParam,
                         }}
-                        initialData={properties as Property[]}
+                        initialData={properties}
                     />
-                </div>
+                </main>
                 <Footer dict={dict} lang={lang} />
-            </main>
+            </div>
         );
     }
 
@@ -315,6 +323,9 @@ export default async function PropertiesPage({
     const zoneParam = typeof resolvedSearchParams?.zone === 'string' ? resolvedSearchParams.zone : undefined;
     const typeParam = typeof resolvedSearchParams?.type === 'string' ? resolvedSearchParams.type : undefined;
     const maxPriceParam = typeof resolvedSearchParams?.maxPrice === 'string' ? resolvedSearchParams.maxPrice : undefined;
+    const projectParam = typeof resolvedSearchParams?.project === 'string' ? resolvedSearchParams.project : undefined;
+
+    const slimProperties = stripCatalogProperties(properties, lang);
 
     const catalogSectionTitle = lang === "en"
         ? "Punta Cana Real Estate Portfolio | Properties for Sale & Rent"
@@ -323,7 +334,7 @@ export default async function PropertiesPage({
         : "Catálogo Inmobiliario en Punta Cana | Propiedades en Venta y Alquiler";
 
     return (
-        <main className="min-h-screen bg-primary-black">
+        <div className="min-h-screen bg-primary-black">
             <Navbar
                 dict={dict.nav}
                 lang={lang}
@@ -331,7 +342,7 @@ export default async function PropertiesPage({
                 propertyTypes={dict.properties.types}
             />
 
-            <div className="pt-20">
+            <main className="pt-20">
                 <PropertyListings
                     isH1={true}
                     sectionTitle={catalogSectionTitle}
@@ -343,13 +354,14 @@ export default async function PropertiesPage({
                         location: locationParam,
                         zone: zoneParam,
                         type: typeParam,
-                        maxPrice: maxPriceParam
+                        maxPrice: maxPriceParam,
+                        project: projectParam,
                     }}
-                    initialData={properties}
+                    initialData={slimProperties}
                 />
-            </div>
+            </main>
 
             <Footer dict={dict} lang={lang} />
-        </main>
+        </div>
     );
 }

@@ -54,7 +54,6 @@ export function LocationsSection({ dict, limit, lang = 'es', prioritizeImages = 
                             <Link
                                 key={idx}
                                 href={`/${lang}/locations/${loc.slug}`}
-                                aria-label={loc.title}
                                 className="group relative h-64 overflow-hidden cursor-pointer rounded-lg shadow-lg hover:shadow-2xl transition-shadow duration-300 block border border-white/10 hover:border-luxury-gold/50"
                             >
                                 <div className="absolute inset-0 z-0">
