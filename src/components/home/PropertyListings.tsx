@@ -973,12 +973,12 @@ function PropertyListingsContent({
                                                     data-card-stats={propSlug}
                                                     className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 pt-4 mt-auto text-gray-400 text-xs"
                                                 >
-                                                    {effectiveBeds > 0 && (
+                                                    {prop.type !== "commercial" && prop.type !== "land" && effectiveBeds > 0 && (
                                                         <span className="flex items-center gap-1 text-white/90 font-medium">
                                                             <FaBed aria-hidden="true" className="text-luxury-gold/80" /> {effectiveBeds}
                                                         </span>
                                                     )}
-                                                    {effectiveBaths > 0 && (
+                                                    {prop.type !== "commercial" && prop.type !== "land" && effectiveBaths > 0 && (
                                                         <span className="flex items-center gap-1 text-white/90 font-medium">
                                                             <FaBath aria-hidden="true" className="text-luxury-gold/80" /> {effectiveBaths}
                                                         </span>
